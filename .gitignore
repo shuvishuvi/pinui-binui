@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.claude/
+# raw and derived data are large (~3.5 GB) and rebuilt by the pipeline
+pinui_binui/data/
+# generated from map/template.html by map_export.py (~5 MB)
+pinui_binui/map/pinui_map.html

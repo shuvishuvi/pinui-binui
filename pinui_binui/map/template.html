@@ -1,0 +1,229 @@
+<meta charset="utf-8">
+<title>Next Pinui Binui</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: control sheet on the left (stacks on top on phones), map fills the rest. */
+:root {
+  --bg: #f2f4f6; --panel: #ffffff; --ink: #17202a; --muted: #5b6875; --line: #d6dde4;
+  --map: #e6eaee; --ctx: #b9c3cc;
+  --s1: #f3c98b; --s2: #e8893a; --s3: #c2410c;
+  --past: #8995a1; --future: #0f766e;
+  --display: "Rubik", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1419; --panel: #161d24; --ink: #e5eaef; --muted: #93a1ae; --line: #27323d;
+  --map: #0b1015; --ctx: #33404c; --s1: #b9824a; --s2: #f08a3c; --s3: #ff6a2b;
+  --past: #6c7884; --future: #2dd4bf; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1419; --panel: #161d24; --ink: #e5eaef; --muted: #93a1ae; --line: #27323d;
+  --map: #0b1015; --ctx: #33404c; --s1: #b9824a; --s2: #f08a3c; --s3: #ff6a2b;
+  --past: #6c7884; --future: #2dd4bf; color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.5 var(--display); }
+.app { display: grid; grid-template-columns: 330px minmax(0, 1fr); height: 100%; }
+aside { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto;
+  padding-block: 20px; padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: 18px;
+  display: flex; flex-direction: column; gap: 18px; }
+h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+.lede { color: var(--muted); margin: 4px 0 0; }
+.lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 6px; }
+select, input[type=range] { width: 100%; }
+select { font: inherit; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
+select:focus-visible, input:focus-visible { outline: 2px solid var(--future); outline-offset: 2px; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat b { display: block; font: 500 20px/1.2 var(--mono); font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 12px; }
+.legend { display: grid; gap: 7px; font-size: 13px; }
+.legend div { display: flex; align-items: center; gap: 9px; }
+.sw { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.sq { width: 14px; height: 10px; flex: none; }
+.row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.thr { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+#detail { border-top: 1px solid var(--line); padding-top: 14px; min-height: 120px; }
+#detail dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; font-size: 13px; }
+#detail dt { color: var(--muted); }
+#detail dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.pill { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 99px; margin-top: 8px; }
+.yes { background: color-mix(in srgb, var(--future) 18%, transparent); color: var(--future); }
+.no { background: color-mix(in srgb, var(--muted) 15%, transparent); color: var(--muted); }
+.seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 8px; padding: 3px; gap: 3px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label { text-align: center; padding: 7px 4px; border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--muted); }
+.seg input:checked + label { background: var(--ink); color: var(--panel); }
+.seg input:focus-visible + label { outline: 2px solid var(--future); outline-offset: 1px; }
+.foot { color: var(--muted); font-size: 12px; margin-top: auto; }
+#map { position: relative; background: var(--map); min-width: 0; }
+@media (max-width: 760px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: auto 70vh; height: auto; }
+  aside { border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+}
+/* minimal Leaflet core css (stylesheets from CDNs are blocked) */
+.leaflet-pane,.leaflet-map-pane canvas,.leaflet-zoom-box,.leaflet-layer,.leaflet-control{position:absolute;left:0;top:0}
+.leaflet-container{overflow:hidden;outline:0;font:inherit;background:var(--map);-webkit-tap-highlight-color:transparent;touch-action:none}
+.leaflet-pane{z-index:400}.leaflet-overlay-pane{z-index:400}.leaflet-popup-pane{z-index:700}
+.leaflet-overlay-pane svg{max-width:none!important;max-height:none!important}
+.leaflet-interactive{cursor:pointer}.leaflet-grab{cursor:grab}.leaflet-dragging .leaflet-grab{cursor:grabbing}
+.leaflet-top,.leaflet-bottom{position:absolute;z-index:1000;pointer-events:none}.leaflet-top{top:0}.leaflet-right{right:0}.leaflet-bottom{bottom:0}.leaflet-left{left:0}
+.leaflet-control{position:relative;float:left;clear:both;pointer-events:auto}.leaflet-top .leaflet-control{margin-top:10px}.leaflet-right .leaflet-control{float:right;margin-right:10px}.leaflet-left .leaflet-control{margin-left:10px}
+.leaflet-bar{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--panel)}
+.leaflet-bar a{display:block;width:32px;height:32px;line-height:30px;text-align:center;text-decoration:none;color:var(--ink);font:500 18px/30px var(--display)}
+.leaflet-bar a+a{border-top:1px solid var(--line)}.leaflet-bar a:hover{background:var(--bg)}
+.leaflet-control-attribution{background:color-mix(in srgb,var(--panel) 80%,transparent);color:var(--muted);font-size:11px;padding:0 6px}
+.leaflet-control-attribution a{color:var(--muted)}
+.leaflet-popup{position:absolute;text-align:center;margin-bottom:14px}
+.leaflet-popup-content-wrapper{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;text-align:left;padding:1px}
+.leaflet-popup-content{margin:10px 14px;font-size:13px;line-height:1.45}
+.leaflet-popup-tip-container{width:28px;height:14px;position:absolute;left:50%;margin-left:-14px;overflow:hidden;pointer-events:none}
+.leaflet-popup-tip{width:12px;height:12px;margin:-7px auto 0;transform:rotate(45deg);background:var(--panel);border:1px solid var(--line)}
+.leaflet-popup-close-button{position:absolute;top:2px;right:6px;color:var(--muted);text-decoration:none;font-size:16px}
+#dots { position: absolute; inset: 0; z-index: 450; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="app">
+  <aside>
+    <div>
+      <h1>Next Pinui Binui</h1>
+      <p class="lede" id="lede"></p>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="View">
+      <input type="radio" name="mode" id="m-fc" value="forecast" checked><label for="m-fc">Forecast 2027–29</label>
+      <input type="radio" name="mode" id="m-bt" value="backtest"><label for="m-bt">Backtest 2024–26</label>
+    </div>
+    <div>
+      <div class="lbl"><label for="city">City</label></div>
+      <select id="city"></select>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div>
+      <div class="lbl">Show buildings ranked in the city's</div>
+      <input id="thr" type="range" min="90" max="99" step="1" value="95" aria-describedby="thrv">
+      <div class="row"><span>top</span><span class="thr" id="thrv">5%</span></div>
+    </div>
+    <div class="legend">
+      <div class="lbl" style="margin:0">Legend</div>
+      <div><span class="sw" style="background:var(--s3)"></span>Top 1% in its city</div>
+      <div><span class="sw" style="background:var(--s2)"></span>Top 1–5%</div>
+      <div><span class="sw" style="background:var(--s1)"></span>Top 5–10%</div>
+      <div id="lg-ans"><span class="sq" style="border:2px solid var(--future)"></span>Declared 2024–2026 (the answer)</div>
+      <div><span class="sq" style="background:var(--past);opacity:.45"></span><span id="lg-past">Declared by 2023 (known to the model)</span></div>
+      <div><span class="sw" style="background:var(--ctx)"></span>Other buildings</div>
+    </div>
+    <div class="row" id="ansrow"><input type="checkbox" id="answers" checked><label for="answers">Show 2024–2026 answers</label></div>
+    <div id="detail"><div class="lbl">Building</div><p class="lede" style="margin:0">Click a colored building on the map to see why it ranks where it does.</p></div>
+    <p class="foot">Data: Ministry of Construction and Housing (declared complexes), Survey of Israel (parcels), Tax Authority deals via odata.org.il, buildings © OpenStreetMap contributors. University project. Colors are rankings within each city, not probabilities.</p>
+  </aside>
+  <div id="map"><canvas id="dots"></canvas></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+const DATA = /*DATA*/null;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const byCode = Object.fromEntries(DATA.cities.map(c => [c.code, c]));
+
+const map = L.map("map", { zoomAnimation: false, preferCanvas: false, attributionControl: true, minZoom: 9, maxZoom: 18 })
+  .setView([32.08, 34.79], 13);
+map.attributionControl.setPrefix(false).addAttribution("© OpenStreetMap contributors");
+
+let past, future, mode = "forecast";
+const BT = () => mode === "backtest";
+function drawComplexes() {
+  if (past) past.remove(); if (future) future.remove();
+  const pop = f => `<b>${f.properties.ShemMitcha || "Complex"}</b><br>Declared ${f.properties.decl_year}<br>` +
+    `${f.properties.yachadKaya ?? "?"} → ${f.properties.yachadMutz ?? "?"} units<br><span style="color:var(--muted)">#${f.properties.MisparProj}</span>`;
+  past = L.geoJSON(DATA.complexes, { filter: f => f.properties.phase === "past" || !BT(),
+    style: { color: css("--past"), weight: 1, fillColor: css("--past"), fillOpacity: 0.28 },
+    onEachFeature: (f, l) => l.bindPopup(pop(f)) }).addTo(map);
+  future = L.geoJSON(DATA.complexes, { filter: f => f.properties.phase === "future",
+    style: { color: css("--future"), weight: 2.2, fill: true, fillOpacity: 0.04, fillColor: css("--future") },
+    onEachFeature: (f, l) => l.bindPopup(pop(f)) });
+  if (BT() && document.getElementById("answers").checked) future.addTo(map);
+}
+
+const cv = document.getElementById("dots"), ctx = cv.getContext("2d");
+let thr = 950, shown = [];
+function draw() {
+  const r = map.getContainer().getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = r.width * dpr; cv.height = r.height * dpr; cv.style.width = r.width + "px"; cv.style.height = r.height + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
+  const z = map.getZoom(), b = map.getBounds().pad(0.05), rad = Math.max(1.6, Math.min(6, (z - 11) * 1.3));
+  ctx.fillStyle = css("--ctx");
+  const c = DATA.ctx, cs = Math.max(1, rad * 0.55);
+  for (let i = 0; i < c.length; i += 2) {
+    const lat = c[i] / 1e5, lon = c[i + 1] / 1e5;
+    if (!b.contains([lat, lon])) continue;
+    const p = map.latLngToContainerPoint([lat, lon]); ctx.fillRect(p.x - cs / 2, p.y - cs / 2, cs, cs);
+  }
+  const col = [css("--s1"), css("--s2"), css("--s3")], ans = css("--future"), showAns = BT() && document.getElementById("answers").checked;
+  shown = [];
+  for (const d of DATA[mode]) {
+    if (!b.contains([d[0], d[1]])) continue;
+    const p = map.latLngToContainerPoint([d[0], d[1]]);
+    if (d[2] >= thr) {
+      ctx.fillStyle = d[2] >= 990 ? col[2] : d[2] >= 950 ? col[1] : col[0];
+      ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, 6.283); ctx.fill(); shown.push([p, d]);
+    }
+    if (showAns && d[3] === 1) {
+      ctx.strokeStyle = ans; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, rad + 2, 0, 6.283); ctx.stroke();
+      if (d[2] < thr) shown.push([p, d]);
+    }
+  }
+}
+map.on("move zoom resize", draw);
+
+map.on("click", e => {
+  const q = e.containerPoint; let best = null, bd = 100;
+  for (const [p, d] of shown) { const dd = (p.x - q.x) ** 2 + (p.y - q.y) ** 2; if (dd < bd) { bd = dd; best = d; } }
+  if (best) showDetail(best);
+});
+
+const fmt = n => n == null ? "unknown" : n.toLocaleString("en-US");
+function showDetail(d) {
+  const top = ((1000 - d[2]) / 10);
+  const city = byCode[d[4]];
+  document.getElementById("detail").innerHTML = `<div class="lbl">Building · ${city.en}</div>
+    <dl><dt>Rank in city</dt><dd>top ${top < 1 ? "<1" : top.toFixed(top < 10 ? 1 : 0)}%</dd>
+    <dt>Year built</dt><dd>${d[5] ?? "unknown"}</dd><dt>Floors</dt><dd>${d[6] ?? "unknown"}</dd>
+    <dt>Plot size</dt><dd>${fmt(d[7])} m²</dd>
+    <dt>Area price vs city</dt><dd>${d[8] == null ? "unknown" : (d[8] >= 1 ? "+" : "") + Math.round((d[8] - 1) * 100) + "%"}</dd>
+    <dt>Housing plan in progress</dt><dd>${d[9] ? "yes" : "no"}</dd></dl>
+    ${BT() ? `<span class="pill ${d[3] ? "yes" : "no"}">${d[3] ? "Declared 2024–2026" : "Not declared by 2026"}</span>`
+           : `<span class="pill no">Not declared yet · forecast for 2027–2029</span>`}`;
+}
+
+const sel = document.getElementById("city");
+for (const c of DATA.cities) sel.add(new Option(`${c.en} · ${c.he}`, c.code));
+function setCity(code, fly) {
+  const c = byCode[code];
+  document.getElementById("stats").innerHTML = BT()
+    ? `<div class="stat"><b>${c.found} / ${c.future}</b><span>new complexes with a building in the city's top 5%</span></div>` +
+      `<div class="stat"><b>${c.buildings.toLocaleString("en-US")}</b><span>buildings scored</span></div>`
+    : `<div class="stat"><b>${Math.round(c.fc_buildings * 0.05).toLocaleString("en-US")}</b><span>buildings in the city's top 5%</span></div>` +
+      `<div class="stat"><b>${c.fc_buildings.toLocaleString("en-US")}</b><span>undeclared buildings scored</span></div>`;
+  if (fly) map.setView([c.lat, c.lon], 13);
+}
+sel.addEventListener("change", () => setCity(+sel.value, true));
+const thrEl = document.getElementById("thr");
+thrEl.addEventListener("input", () => { thr = +thrEl.value * 10; document.getElementById("thrv").textContent = (100 - thrEl.value) + "%"; draw(); });
+document.getElementById("answers").addEventListener("change", e => { if (e.target.checked) future.addTo(map); else future.remove(); draw(); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { drawComplexes(); draw(); });
+new MutationObserver(() => { drawComplexes(); draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+function setMode(m) {
+  mode = m;
+  document.getElementById("lede").textContent = BT()
+    ? "Test of the method: the model saw only data up to 2023. Teal outlines show the complexes that were actually declared in 2024–2026."
+    : `Buildings not declared yet, ranked by how much they look like the ones that were. Trained on every declaration up to ${DATA.fcYear}.`;
+  document.getElementById("lg-ans").hidden = !BT();
+  document.getElementById("ansrow").hidden = !BT();
+  document.getElementById("lg-past").textContent = BT() ? "Declared by 2023 (known to the model)" : `Already declared (up to ${DATA.fcYear})`;
+  setCity(+sel.value, false); drawComplexes(); draw();
+}
+document.querySelectorAll('input[name="mode"]').forEach(r => r.addEventListener("change", () => setMode(r.value)));
+
+sel.value = 5000; setMode("forecast");
+</script>
