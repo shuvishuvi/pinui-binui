@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-RAW = Path(__file__).parent / "data" / "raw"
+RAW = Path(__file__).parent.parent / "data" / "raw"
 RAW.mkdir(parents=True, exist_ok=True)
 S = requests.Session()
 S.headers["User-Agent"] = "university-research-pinui-binui"

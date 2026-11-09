@@ -7,8 +7,8 @@ from pathlib import Path
 import geopandas as gpd
 import pandas as pd
 
-D = Path(__file__).parent / "data"
-RAW = D / "raw"
+D = Path(__file__).parent.parent / "data" / "v1"  # derived v1 outputs
+RAW = D.parent / "raw"  # shared raw data
 CRS = 2039
 RADIUS = 300           # m, "area price" neighbourhood
 PRE = 2015             # ponytail: pre-period cutoff so the declaration premium doesn't leak in; per-year in backtest

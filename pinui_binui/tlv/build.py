@@ -1,0 +1,113 @@
+"""Tel Aviv building table (static facts) + renewal events (when each building first entered renewal).
+
+Event = first of: (a) inside a declared Pinui Binui complex (declaration year), or
+(b) inside a new XPLAN plan that adds housing units over the existing older building (submission year).
+-> data/tlv/buildings.gpkg
+"""
+from pathlib import Path
+import numpy as np
+import pandas as pd
+import geopandas as gpd
+
+RAW = Path(__file__).parent.parent / "data" / "raw"
+OUT = Path(__file__).parent.parent / "data" / "tlv"
+OUT.mkdir(exist_ok=True)
+CRS = 2039
+UNIT_M2 = 85            # ponytail: average gross m2 per apartment, rough
+PLAN_MAX_DUNAM = 100    # bigger plans are neighbourhood/city outlines, not a building's renewal
+
+
+def load(name, cols=None):
+    return gpd.read_file(RAW / f"{name}.geojson", columns=cols).set_crs(CRS, allow_override=True)
+
+
+def within(pt, layer, cols):
+    """Attributes of the polygon each point falls in (first match)."""
+    j = gpd.sjoin(pt[["oid_mivne", "geometry"]], layer[cols + ["geometry"]], predicate="within")
+    return j.drop_duplicates("oid_mivne").set_index("oid_mivne")[cols]
+
+
+def main():
+    allb = load("tlv_buildings")
+    num = lambda c: pd.to_numeric(allb[c], errors="coerce")
+    allb["year"] = num("year").where(lambda s: s.between(1880, 2026))
+    allb["floors"] = num("ms_komot").where(lambda s: s > 0)
+    allb["height"] = (num("max_height") - num("min_height")).where(lambda s: s.between(2, 300))
+    allb["footprint_m2"] = allb.area
+    allb["gross_m2"] = allb.footprint_m2 * allb.floors.fillna(1)
+    pt_all = gpd.GeoDataFrame(allb[["oid_mivne"]], geometry=allb.representative_point(), crs=CRS)
+
+    # parcel: size, how built-up (all structures count), how many buildings share it
+    par = load("tlv_parcels", ["ms_gush_vechelka", "ms_shetach_rashum"])
+    par["parcel_m2"] = pd.to_numeric(par.ms_shetach_rashum, errors="coerce").where(lambda s: s > 0).fillna(par.area)
+    pj = within(pt_all, par, ["ms_gush_vechelka", "parcel_m2"])
+    allb = allb.join(pj, on="oid_mivne")
+    g = allb.groupby("ms_gush_vechelka")
+    allb["parcel_far"] = g.gross_m2.transform("sum") / allb.parcel_m2
+    allb["n_bldg_parcel"] = g.oid_mivne.transform("size")
+
+    # universe: regular residential-size buildings
+    b = allb[(allb.t_sug_mivne.str.strip() == "מבנה רגיל") & (allb.footprint_m2 >= 80) & ~(allb.floors < 2)].copy()
+    b["est_units"] = b.gross_m2 / UNIT_M2
+    b["pillars"] = b.t_amudim.notna() & ~b.t_amudim.astype(str).str.strip().isin(["", "לא", "0", "None"])
+    b["asbestos"] = pd.to_numeric(b.k_asbest_level, errors="coerce")
+    pt = gpd.GeoDataFrame(b[["oid_mivne"]], geometry=b.representative_point(), crs=CRS)
+
+    # place-based facts
+    lots = load("tlv_landuse_lots", ["t_yeud_karka"])
+    b = b.join(within(pt, lots, ["t_yeud_karka"]), on="oid_mivne")
+    b["landuse"] = b.t_yeud_karka.str.strip()
+    b["preserved"] = b.oid_mivne.isin(gpd.sjoin(pt, load("tlv_preservation")[["geometry"]], predicate="within").oid_mivne).astype(int)
+    b = b.join(within(pt, load("tlv_tama38_policy", ["zone_name"]), ["zone_name"]), on="oid_mivne")
+    st = load("tlv_stat_areas")
+    pop = pd.to_numeric(st.sum_pop_all, errors="coerce")
+    st["share_70plus"] = (pd.to_numeric(st.g70to79, errors="coerce") + pd.to_numeric(st.g80up, errors="coerce")) / pop
+    st["pop_per_dunam"] = pop / (st.area / 1000)
+    b = b.join(within(pt, st, ["ms_ezor", "share_70plus", "pop_per_dunam"]), on="oid_mivne")
+    arn = load("tlv_arnona_res", ["k_ezor_meg"])
+    b = b.join(within(pt, arn, ["k_ezor_meg"]).rename(columns={"k_ezor_meg": "arnona_zone"}), on="oid_mivne")
+    p_idx = pt.set_index("oid_mivne").geometry
+    for line in ["red", "purple", "green"]:
+        s = load(f"tlv_rail_{line}")
+        b[f"dist_{line}"] = b.oid_mivne.map(p_idx.distance(s.union_all()).round())
+    b["dist_metro"] = b.oid_mivne.map(p_idx.distance(load("tlv_metro_lines").union_all()).round())
+
+    # renewal events
+    c = gpd.read_file(next((RAW / "declared_projects").rglob("*.shp"))).to_crs(CRS)
+    meta = pd.read_csv(RAW / "complexes.csv")
+    meta["decl_year"] = pd.to_datetime(meta.TaarichHachraza, errors="coerce", dayfirst=True).dt.year
+    c = c.merge(meta[["MisparMitham", "decl_year"]], left_on="MisparProj", right_on="MisparMitham", how="left")
+    jd = gpd.sjoin(pt, c[["MisparProj", "decl_year", "geometry"]], predicate="within")
+    undated = set(jd.loc[jd.decl_year.isna(), "oid_mivne"])
+    jd = jd.dropna(subset=["decl_year"]).sort_values("decl_year").drop_duplicates("oid_mivne")
+    ev_decl = jd.set_index("oid_mivne")[["decl_year", "MisparProj"]].rename(columns={"decl_year": "yr", "MisparProj": "eid"})
+    ev_decl["eid"] = "C" + ev_decl.eid.astype(int).astype(str)
+
+    pl = gpd.read_file(RAW / "plans.gpkg")
+    pl["yr"] = pd.to_datetime(pl.receiving_date, errors="coerce").dt.year
+    pl["delta"] = pd.to_numeric(pl.quantity_delta_120, errors="coerce")
+    pl = pl[(pl.delta > 0) & (pl.area / 1000 < PLAN_MAX_DUNAM) & pl.yr.notna()]
+    jp = gpd.sjoin(pt.join(b.set_index("oid_mivne").year, on="oid_mivne"), pl[["yr", "pl_number", "geometry"]], predicate="within")
+    jp = jp[jp.year.isna() | (jp.year < jp.yr)].sort_values("yr").drop_duplicates("oid_mivne")
+    ev_plan = jp.set_index("oid_mivne")[["yr", "pl_number"]].rename(columns={"pl_number": "eid"})
+    ev_plan["eid"] = "P" + ev_plan.eid.astype(str)
+
+    ev = pd.concat([ev_decl.assign(kind="declared"), ev_plan.assign(kind="plan")]).sort_values("yr")
+    ev = ev[~ev.index.duplicated()]  # first event per building
+    b = b.join(ev.rename(columns={"yr": "event_year", "eid": "event_id", "kind": "event_kind"}), on="oid_mivne")
+    b["undated_complex"] = b.oid_mivne.isin(undated) & b.event_year.isna()
+
+    keep = ["oid_mivne", "year", "floors", "height", "footprint_m2", "gross_m2", "est_units", "pillars", "asbestos",
+            "ms_gush_vechelka", "parcel_m2", "parcel_far", "n_bldg_parcel", "landuse", "preserved", "zone_name",
+            "ms_ezor", "share_70plus", "pop_per_dunam", "arnona_zone", "dist_red", "dist_purple", "dist_green",
+            "dist_metro", "event_year", "event_id", "event_kind", "undated_complex", "geometry"]
+    b = gpd.GeoDataFrame(b[keep], geometry="geometry", crs=CRS)
+    b.to_file(OUT / "buildings.gpkg", driver="GPKG")
+    print(f"{len(b)} buildings | events: {b.event_year.notna().sum()} "
+          f"({b.event_kind.value_counts().to_dict()}) | undated complex: {b.undated_complex.sum()}")
+    print("coverage:", b[["year", "floors", "height", "landuse", "arnona_zone", "share_70plus", "parcel_m2"]]
+          .notna().mean().round(2).to_dict())
+
+
+if __name__ == "__main__":
+    main()

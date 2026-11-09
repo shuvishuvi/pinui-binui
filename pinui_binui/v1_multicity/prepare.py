@@ -3,8 +3,8 @@ from pathlib import Path
 import geopandas as gpd
 import pandas as pd
 
-RAW = Path(__file__).parent / "data" / "raw"
-OUT = Path(__file__).parent / "data" / "buildings.gpkg"
+RAW = Path(__file__).parent.parent / "data" / "raw"
+OUT = Path(__file__).parent.parent / "data" / "v1" / "buildings.gpkg"
 CRS = 2039  # Israeli TM grid, metres
 NOW = 2026
 

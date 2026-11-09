@@ -14,8 +14,8 @@ from sklearn.inspection import permutation_importance
 from sklearn.metrics import roc_auc_score
 from train import report
 
-D = Path(__file__).parent / "data"
-RAW = D / "raw"
+D = Path(__file__).parent.parent / "data" / "v1"  # derived v1 outputs
+RAW = D.parent / "raw"  # shared raw data
 CRS, RADIUS, TARGET_FAR, H = 2039, 300, 4.0, 3
 TRAIN_T, TEST_T = [2008, 2011, 2014, 2017, 2020], 2023
 # nadlan file prefix -> CBS locality code (= LOCALITY_I in parcels, SemelYeshuv in complexes)

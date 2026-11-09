@@ -5,7 +5,7 @@ import geopandas as gpd
 import pandas as pd
 from multicity import CITY, complexes, TEST_T
 
-D = Path(__file__).parent / "data"
+D = Path(__file__).parent.parent / "data" / "v1"  # derived v1 outputs
 M = Path(__file__).parent / "map"
 NAMES = {v: k for k, v in CITY.items()}
 EN = {5000: "Tel Aviv", 3000: "Jerusalem", 4000: "Haifa", 8600: "Ramat Gan", 6200: "Bat Yam", 6600: "Holon",

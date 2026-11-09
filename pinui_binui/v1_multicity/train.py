@@ -17,8 +17,8 @@ from sklearn.metrics import roc_auc_score, average_precision_score
 from sklearn.inspection import permutation_importance
 from add_prices import load_deals, RADIUS, TARGET_FAR
 
-D = Path(__file__).parent / "data"
-RAW = D / "raw"
+D = Path(__file__).parent.parent / "data" / "v1"  # derived v1 outputs
+RAW = D.parent / "raw"  # shared raw data
 CRS = 2039
 H = 3
 TRAIN_T, TEST_T = [2008, 2011, 2014, 2017, 2020], 2023

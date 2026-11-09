@@ -4,8 +4,8 @@ import geopandas as gpd
 import pandas as pd
 from multicity import complexes, CITY, TEST_T, H
 
-D = Path(__file__).parent / "data"
-RAW = D / "raw"
+D = Path(__file__).parent.parent / "data" / "v1"  # derived v1 outputs
+RAW = D.parent / "raw"  # shared raw data
 pd.set_option("display.width", 160)
 
 

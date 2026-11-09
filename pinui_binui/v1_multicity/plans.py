@@ -8,8 +8,8 @@ from pathlib import Path
 import geopandas as gpd
 import pandas as pd
 
-D = Path(__file__).parent / "data"
-OUT = D / "raw" / "plans.gpkg"
+D = Path(__file__).parent.parent / "data" / "v1"  # derived v1 outputs
+OUT = D.parent / "raw" / "plans.gpkg"
 URL = "https://ags.iplan.gov.il/arcgisiplan/rest/services/PlanningPublic/Xplan/MapServer/1/query"
 FIELDS = ["pl_number", "pl_name", "entity_subtype_desc", "pl_area_dunam", "pl_date_8", "depositing_date",
           "receiving_date", "pq_authorised_quantity_120", "quantity_delta_120", "quantity_delta_125",
