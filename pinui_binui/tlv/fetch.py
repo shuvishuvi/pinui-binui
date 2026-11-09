@@ -13,7 +13,8 @@ S = requests.Session()
 S.headers["User-Agent"] = "university-research-pinui-binui"
 LAYERS = {513: "tlv_buildings", 524: "tlv_parcels", 682: "tlv_preservation", 772: "tlv_permits",
           801: "tlv_tama38_policy", 837: "tlv_landuse_lots", 512: "tlv_stat_areas", 589: "tlv_arnona_res",
-          423: "tlv_rail_red", 766: "tlv_rail_purple", 764: "tlv_rail_green", 954: "tlv_metro_lines"}
+          423: "tlv_rail_red", 766: "tlv_rail_purple", 764: "tlv_rail_green", 954: "tlv_metro_lines",
+          528: "tlv_plans"}
 
 
 def get(url, **params):

@@ -55,9 +55,13 @@ def main():
     pt = gpd.GeoDataFrame(b[["oid_mivne"]], geometry=b.representative_point(), crs=CRS)
 
     # place-based facts
-    lots = load("tlv_landuse_lots", ["t_yeud_karka"])
-    b = b.join(within(pt, lots, ["t_yeud_karka"]), on="oid_mivne")
-    b["landuse"] = b.t_yeud_karka.str.strip()
+    # land use is today's zoning; landuse_year = when the plan that set it took effect (model hides later ones)
+    lots = load("tlv_landuse_lots", ["t_yeud_karka", "id_taba_kavaa_yeud"])
+    plans = gpd.read_file(RAW / "tlv_plans.geojson", columns=["id_taba", "tr_matan_tokef"], ignore_geometry=True)
+    plans["landuse_year"] = pd.to_datetime(plans.tr_matan_tokef, unit="ms", errors="coerce").dt.year
+    lots = lots.merge(plans[["id_taba", "landuse_year"]], left_on="id_taba_kavaa_yeud", right_on="id_taba", how="left")
+    b = b.join(within(pt, lots, ["t_yeud_karka", "landuse_year"]), on="oid_mivne")
+    b["landuse"] = b.t_yeud_karka.str.replace("['\"]", "", regex=True).str.split().str.join(" ")  # ב' = ב
     b["preserved"] = b.oid_mivne.isin(gpd.sjoin(pt, load("tlv_preservation")[["geometry"]], predicate="within").oid_mivne).astype(int)
     b = b.join(within(pt, load("tlv_tama38_policy", ["zone_name", "zone_desc"]), ["zone_name", "zone_desc"]), on="oid_mivne")
     st = load("tlv_stat_areas")
@@ -99,7 +103,7 @@ def main():
     b["undated_complex"] = b.oid_mivne.isin(undated) & b.event_year.isna()
 
     keep = ["oid_mivne", "year", "floors", "height", "footprint_m2", "gross_m2", "est_units", "pillars", "asbestos",
-            "ms_gush_vechelka", "parcel_m2", "parcel_far", "n_bldg_parcel", "landuse", "preserved", "zone_name", "zone_desc",
+            "ms_gush_vechelka", "parcel_m2", "parcel_far", "n_bldg_parcel", "landuse", "landuse_year", "preserved", "zone_name", "zone_desc",
             "ms_ezor", "share_70plus", "pop_per_dunam", "arnona_zone", "dist_red", "dist_purple", "dist_green",
             "dist_metro", "event_year", "event_id", "event_kind", "undated_complex", "geometry"]
     b = gpd.GeoDataFrame(b[keep], geometry="geometry", crs=CRS)

@@ -110,6 +110,14 @@ def snapshot(T, P):
     s["newunits_300m_T"] = o.map(npm.groupby("oid_mivne").units.sum()).fillna(0)
     op = P["on_plan"][P["on_plan"].appr < T]
     s["plan_density_T"] = o.map(op.groupby("oid_mivne").dens.max())
+    # zoning set by a plan that took effect after T is unknown at T; a gap would itself flag "plan coming",
+    # so borrow the land use of the nearest building whose zoning already existed
+    late = s.landuse_year > T
+    if late.any():
+        ok = gpd.GeoDataFrame(b.loc[~(b.landuse_year > T), ["landuse"]], geometry=P["pt"].loc[b.oid_mivne[~(b.landuse_year > T)]].values, crs=CRS)
+        q = gpd.GeoDataFrame(geometry=P["pt"].loc[o[late]].values, crs=CRS, index=s.index[late])
+        nn = gpd.sjoin_nearest(q, ok, how="left").groupby(level=0).landuse.first()
+        s.loc[late, "landuse"] = nn
     known = [c for c, yr in RAIL_KNOWN.items() if yr <= T]
     s["dist_rail_T"] = s[known].min(axis=1) if known else np.nan
     return s

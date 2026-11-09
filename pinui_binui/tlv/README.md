@@ -21,19 +21,18 @@ A renewal project (complex or plan) counts as **found** if one of its buildings 
 
 | Test window | Projects | Random | Simple rule | v1-style features | **Tel Aviv model** | Top-100 hits |
 |---|---|---|---|---|---|---|
-| 2017 → 2018–20 | 29 | 7 | 7 | 2 | **15** | 2 |
-| 2020 → 2021–23 | 27 | 4 | 1 | 11 | **17** | 36 |
-| 2023 → 2024–26 | 24 | 7 | 3 | 12 | **11** | 38 |
-| **Total** | **80** | **18** | **11** | **25** | **43 (54%)** | **87** |
+| 2017 → 2018–20 | 29 | 7 | 7 | 2 | **5** | 2 |
+| 2020 → 2021–23 | 27 | 4 | 1 | 11 | **11** | 4 |
+| 2023 → 2024–26 | 24 | 7 | 3 | 12 | **11** | 7 |
+| **Total** | **80** | **18** | **11** | **25** | **27 (34%)** | **13** |
 
-- AUC about 0.85 / 0.95 / 0.78. Average precision up to ~29× the base rate in 2021–23.
-- In 2024–26, **38 of the 100 top-ranked buildings** entered renewal (base rate 1.8%).
-- Per-window numbers for 2018–20 and 2021–23 are from the run before the pillars fix
-  (`pillars` = "unknown" was counted as yes); totals are after it. Rerun `python tlv/model.py eval` for current values.
-- Most important (2024–26): land-use class, year built, area price, height, share of residents 70+,
-  plot size, how built-up the plot is, buildings per plot, distance to rail.
-- Weak spot: in 2024–26 the model finds fewer whole projects (11/24) than the v1-style features (12/24),
-  while ranking far more of the individual buildings correctly (38 vs 9 in the top 100).
+- AUC 0.64 / 0.82 / 0.56. At the top 10% the model finds 46 of 80 projects (v1-style 33, random 26).
+- **Land use is dated** (2026-11-09 fix): the city's land-use layer is today's zoning, and renewal plans
+  rezone lots (e.g. מגורים ב' / מגורים, מסחר ותעסוקה come from 2018–2025 plans). At snapshot *T*, zoning
+  from a plan that took effect after *T* is replaced by the nearest building's zoning that existed at *T*.
+  Before the fix the model looked far better (43/80 projects, 87 top-100 hits); that was leakage.
+- The honest model is only slightly better than the v1-style features. Next steps are in [TODO.md](TODO.md).
+- Most important (2024–26): TAMA 38 policy zone, plot size, year built, share of residents 70+, distance to rail.
 
 To check the data yourself: `python tlv/export.py` writes `data/tlv/export/tlv_dataset.xlsx`
 (sheets README, columns, buildings, training_rows, forecast_2026) and the same tables as CSV.
