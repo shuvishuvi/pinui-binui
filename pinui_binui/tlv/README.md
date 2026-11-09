@@ -58,8 +58,11 @@ declaration date are left out.
 
 ## Run
 
-From `pinui_binui/` (shared raw data in `data/raw/`; see `../v1_multicity/README.md` for complexes,
-nadlan deals, XPLAN plans and the manual downloads):
+**The Tel Aviv data is in the repo** (`data/raw/` inputs, `data/tlv/` outputs, `tlv/map/tlv_map.html`),
+so after cloning you can open the map, read `data/tlv/export/tlv_dataset.xlsx`, or rerun from
+`build.py` without downloading anything. `fetch.py` only refreshes the city layers.
+
+From `pinui_binui/`:
 
 ```bash
 python tlv/fetch.py            # Tel Aviv GIS layers

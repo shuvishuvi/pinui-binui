@@ -1,7 +1,23 @@
 .venv/
 __pycache__/
 .claude/
-# raw and derived data are large (~3.5 GB) and rebuilt by the pipeline
-pinui_binui/data/
-# generated from map/template.html by map_export.py (~5 MB)
+
+# Data: only the Tel Aviv inputs and outputs are in git (~350 MB, every file < 100 MB).
+# National parcels, OSM and 20-city sales (~3 GB, v1 only) stay local; see v1_multicity/README.md.
+pinui_binui/data/*
+!pinui_binui/data/tlv/
+!pinui_binui/data/raw/
+pinui_binui/data/raw/*
+!pinui_binui/data/raw/tlv_*.geojson
+!pinui_binui/data/raw/complexes.csv
+!pinui_binui/data/raw/plans.gpkg
+!pinui_binui/data/raw/nadlan_tlv.pkl
+!pinui_binui/data/raw/declared_projects/
+
+# generated maps: only the Tel Aviv one is kept
 pinui_binui/**/map/*_map.html
+!pinui_binui/tlv/map/tlv_map.html
+
+# personal R session files
+.Rhistory
+.RData
