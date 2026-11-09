@@ -40,7 +40,6 @@ def setup():
     for c in CATS:  # stable integer codes; rare classes -> "other"
         top = b[c].value_counts().index[:15]
         b[c] = pd.Categorical(b[c].where(b[c].isin(top), "other")).codes
-    b["pillars"] = b.pillars.astype(int)
     pt = gpd.GeoDataFrame(b[["oid_mivne"]], geometry=b.representative_point(), crs=CRS)
     buf = gpd.GeoDataFrame(b[["oid_mivne"]], geometry=pt.buffer(R), crs=CRS)
 

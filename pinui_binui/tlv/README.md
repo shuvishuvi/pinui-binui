@@ -23,15 +23,20 @@ A renewal project (complex or plan) counts as **found** if one of its buildings 
 |---|---|---|---|---|---|---|
 | 2017 → 2018–20 | 29 | 7 | 7 | 2 | **15** | 2 |
 | 2020 → 2021–23 | 27 | 4 | 1 | 11 | **17** | 36 |
-| 2023 → 2024–26 | 24 | 7 | 3 | 12 | **11** | 41 |
-| **Total** | **80** | **18** | **11** | **25** | **43 (54%)** | **79** |
+| 2023 → 2024–26 | 24 | 7 | 3 | 12 | **11** | 38 |
+| **Total** | **80** | **18** | **11** | **25** | **43 (54%)** | **87** |
 
-- AUC 0.85 / 0.95 / 0.79. Average precision up to 29× the base rate (0.23 vs 0.008 in 2021–23).
-- In 2024–26, **41 of the 100 top-ranked buildings** entered renewal (base rate 1.8%).
+- AUC about 0.85 / 0.95 / 0.78. Average precision up to ~29× the base rate in 2021–23.
+- In 2024–26, **38 of the 100 top-ranked buildings** entered renewal (base rate 1.8%).
+- Per-window numbers for 2018–20 and 2021–23 are from the run before the pillars fix
+  (`pillars` = "unknown" was counted as yes); totals are after it. Rerun `python tlv/model.py eval` for current values.
 - Most important (2024–26): land-use class, year built, area price, height, share of residents 70+,
   plot size, how built-up the plot is, buildings per plot, distance to rail.
 - Weak spot: in 2024–26 the model finds fewer whole projects (11/24) than the v1-style features (12/24),
-  while ranking far more of the individual buildings correctly (41 vs 9 in the top 100).
+  while ranking far more of the individual buildings correctly (38 vs 9 in the top 100).
+
+To check the data yourself: `python tlv/export.py` writes `data/tlv/export/tlv_dataset.xlsx`
+(sheets README, columns, buildings, training_rows, forecast_2026) and the same tables as CSV.
 
 ## Data
 

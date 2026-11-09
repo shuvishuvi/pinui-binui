@@ -49,7 +49,8 @@ def main():
     # universe: regular residential-size buildings
     b = allb[(allb.t_sug_mivne.str.strip() == "מבנה רגיל") & (allb.footprint_m2 >= 80) & ~(allb.floors < 2)].copy()
     b["est_units"] = b.gross_m2 / UNIT_M2
-    b["pillars"] = b.t_amudim.notna() & ~b.t_amudim.astype(str).str.strip().isin(["", "לא", "0", "None"])
+    # raw values: כן / קיימת קומה מפולשת (yes), לא (no), לא ידוע or empty (unknown -> NaN)
+    b["pillars"] = b.t_amudim.str.strip().map({"כן": 1, "קיימת קומה מפולשת": 1, "לא": 0})
     b["asbestos"] = pd.to_numeric(b.k_asbest_level, errors="coerce")
     pt = gpd.GeoDataFrame(b[["oid_mivne"]], geometry=b.representative_point(), crs=CRS)
 
@@ -58,7 +59,7 @@ def main():
     b = b.join(within(pt, lots, ["t_yeud_karka"]), on="oid_mivne")
     b["landuse"] = b.t_yeud_karka.str.strip()
     b["preserved"] = b.oid_mivne.isin(gpd.sjoin(pt, load("tlv_preservation")[["geometry"]], predicate="within").oid_mivne).astype(int)
-    b = b.join(within(pt, load("tlv_tama38_policy", ["zone_name"]), ["zone_name"]), on="oid_mivne")
+    b = b.join(within(pt, load("tlv_tama38_policy", ["zone_name", "zone_desc"]), ["zone_name", "zone_desc"]), on="oid_mivne")
     st = load("tlv_stat_areas")
     pop = pd.to_numeric(st.sum_pop_all, errors="coerce")
     st["share_70plus"] = (pd.to_numeric(st.g70to79, errors="coerce") + pd.to_numeric(st.g80up, errors="coerce")) / pop
@@ -98,7 +99,7 @@ def main():
     b["undated_complex"] = b.oid_mivne.isin(undated) & b.event_year.isna()
 
     keep = ["oid_mivne", "year", "floors", "height", "footprint_m2", "gross_m2", "est_units", "pillars", "asbestos",
-            "ms_gush_vechelka", "parcel_m2", "parcel_far", "n_bldg_parcel", "landuse", "preserved", "zone_name",
+            "ms_gush_vechelka", "parcel_m2", "parcel_far", "n_bldg_parcel", "landuse", "preserved", "zone_name", "zone_desc",
             "ms_ezor", "share_70plus", "pop_per_dunam", "arnona_zone", "dist_red", "dist_purple", "dist_green",
             "dist_metro", "event_year", "event_id", "event_kind", "undated_complex", "geometry"]
     b = gpd.GeoDataFrame(b[keep], geometry="geometry", crs=CRS)
