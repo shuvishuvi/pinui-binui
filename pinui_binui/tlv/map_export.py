@@ -8,7 +8,7 @@ import geopandas as gpd
 ROOT = Path(__file__).parent.parent / "data"
 RAW, D = ROOT / "raw", ROOT / "tlv"
 M = Path(__file__).parent / "map"
-BT_T, FC_T = 2023, 2026
+BT_T, FC_T = 2022, 2026  # BT_T = last backtest snapshot (model.SNAPS[-1])
 
 
 def ll(g):
@@ -23,7 +23,7 @@ def points(path, landuse_idx):
     nz = lambda v, f=lambda x: int(round(x)): None if pd.isna(v) else f(v)
     rows = [[r.lat, r.lon, int(round(r.pct * 1000)), int(r.y), nz(r.year), nz(r.floors), nz(r.height),
              landuse_idx.get(r.oid_mivne), nz(r.arnona_zone), nz(r.share_70plus, lambda x: round(x * 100)),
-             nz(r.dist_rail_T), nz(r.newbuild_300m_T), nz(r.price_trend_T, lambda x: round(x * 100))]
+             nz(r.dist_rail_T), None, nz(r.price_trend_T, lambda x: round(x * 100))]  # None = old newbuild_300m_T slot (index 11), kept so template indexes don't shift
             for r in p.itertuples()]
     return p, rows
 
@@ -56,7 +56,7 @@ def main():
     cx = json.loads(c.to_crs(4326)[["name", "year", "units_before", "units_after", "geometry"]].to_json(drop_id=True))
 
     data = {"backtest": bt_rows, "forecast": fc_rows, "inproc": {"backtest": inproc(BT_T), "forecast": inproc(FC_T)},
-            "complexes": cx, "landuse": names, "stats": stats, "fcYear": FC_T}
+            "complexes": cx, "landuse": names, "stats": stats, "fcYear": FC_T, "btYear": BT_T}
     js = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     html = (M / "template.html").read_text(encoding="utf-8").replace("/*DATA*/null", js)
     (M / "tlv_map.html").write_text(html, encoding="utf-8")

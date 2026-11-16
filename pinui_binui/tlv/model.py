@@ -3,7 +3,7 @@
 Time-honest snapshots: at year T a building is a candidate if it existed and had not entered renewal;
 features use only data from before T. Target: first renewal event (declaration or redevelopment plan)
 in T+1..T+3.
-  python tlv/model.py eval       -> 3-window backtest vs baselines, data/tlv/predictions_2023.gpkg
+  python tlv/model.py eval       -> 3-window backtest vs baselines, data/tlv/predictions_<last snapshot>.gpkg
   python tlv/model.py forecast   -> train on all known outcomes, data/tlv/forecast_2026.gpkg
 """
 import sys
@@ -18,16 +18,22 @@ from sklearn.metrics import roc_auc_score, average_precision_score
 ROOT = Path(__file__).parent.parent / "data"
 RAW, D = ROOT / "raw", ROOT / "tlv"
 CRS, H, R = 2039, 3, 300
-SNAPS = [2011, 2014, 2017, 2020, 2023]
-WINDOWS = [([2011, 2014], 2017), ([2011, 2014, 2017], 2020), ([2011, 2014, 2017, 2020], 2023)]
+# last target window must end by 2025: 2026 events are incomplete (39 so far vs 171 in 2025; plans show up with a lag)
+SNAPS = [2010, 2013, 2016, 2019, 2022]
+WINDOWS = [(SNAPS[:i], SNAPS[i]) for i in range(2, len(SNAPS))]  # train on earlier snapshots, test on the next
 # ponytail: year each line's route was approved/public, approximate; refine from TAMA 23A / TAMA 70 dates
 RAIL_KNOWN = {"dist_red": 2010, "dist_purple": 2016, "dist_green": 2017, "dist_metro": 2021}
-CATS = ["landuse", "zone_name"]
+# zone_name (TAMA 38 policy zone) dropped 2026-11-16: plan 9086 took effect 22 Apr 2020 (now cancelled), so it was
+# future information for the snapshots before 2020
+CATS = ["landuse"]
 BUILDING = ["year", "floors", "height", "footprint_m2", "est_units", "pillars", "asbestos",
             "parcel_m2", "parcel_far", "n_bldg_parcel", "preserved"] + CATS
 PLACE = ["share_70plus", "pop_per_dunam", "arnona_zone", "dist_rail_T"]
-MARKET = ["rel_price_T", "price_trend_T", "turnover_T"]
-ACTIVITY = ["n_events_300m_T", "dist_event_T", "tama38_T", "newbuild_300m_T", "newunits_300m_T", "plan_density_T"]
+# dropped 2026-11-16 (docs-explain data check): turnover_T, newunits_300m_T (= newbuild_300m_T), plan_density_T (99.9% empty);
+# tama38_T and newbuild_300m_T too: the city permits layer only holds recent files (1 request in 2012, 35 in 2017,
+# 795+ a year from 2020), so they were ~0 in every training snapshot and large only in the test year
+MARKET = ["rel_price_T", "price_trend_T"]
+ACTIVITY = ["n_events_300m_T", "dist_event_T"]
 FEATS = BUILDING + PLACE + MARKET + ACTIVITY
 V1_LIKE = ["year", "floors", "footprint_m2", "parcel_m2", "parcel_far", "rel_price_T", "n_events_300m_T", "dist_event_T"]
 
@@ -35,6 +41,12 @@ V1_LIKE = ["year", "floors", "footprint_m2", "parcel_m2", "parcel_far", "rel_pri
 def setup():
     b = gpd.read_file(D / "buildings.gpkg")
     b = b[~b.undated_complex.astype(bool)]
+    b = b[~(b.floors > 20)]  # towers: never Pinui Binui candidates (0 positives)
+    # impossible values -> missing (the model handles NaN): height off by floor count, built area/plot from a wrong plot match
+    hpf = b.height / b.floors
+    b.loc[(hpf < 2) | (hpf > 6), "height"] = np.nan
+    b.loc[b.parcel_far > 15, "parcel_far"] = np.nan
+    b.loc[b.footprint_m2 > b.parcel_m2, ["parcel_m2", "parcel_far"]] = np.nan  # building bigger than its plot: wrong match (323)
     # Pinui Binui is about housing: plans on public/commercial lots are other redevelopment (32% of plan events).
     # Filtered per snapshot on zoning as of T (today's zoning was often set by the plan being predicted)
     b = b.reset_index(drop=True)
@@ -62,24 +74,7 @@ def setup():
     par = gpd.GeoDataFrame(par[["parcel"]], geometry=par.representative_point(), crs=CRS).drop_duplicates("parcel")
     near_par = gpd.sjoin(buf, par[par.parcel.isin(d.parcel)], predicate="contains")[["oid_mivne", "parcel"]]
     near_bld = gpd.sjoin(buf, pt.rename(columns={"oid_mivne": "other"}), predicate="contains")[["oid_mivne", "other"]]
-
-    pm = gpd.read_file(RAW / "tlv_permits.geojson").set_crs(CRS, allow_override=True)
-    pm["yr"] = pd.to_datetime(pm.open_request, unit="ms", errors="coerce").dt.year
-    pm["tama38"] = pm.sw_tama_38.astype(str).str.strip().eq("כן")
-    pm["newbuild"] = pm.sug_bakasha.fillna("").str.contains("בניה חדשה")
-    pm["units"] = pd.to_numeric(pm.yechidot_diyur, errors="coerce").fillna(0)
-    pm = pm.dropna(subset=["yr"])
-    on_bld = gpd.sjoin(pt, pm[["yr", "tama38", "geometry"]], predicate="within")[["oid_mivne", "yr", "tama38"]]
-    pmp = gpd.GeoDataFrame(pm[["yr", "newbuild", "units"]], geometry=pm.representative_point(), crs=CRS)
-    near_pm = gpd.sjoin(buf, pmp[pmp.newbuild], predicate="contains")[["oid_mivne", "yr", "units"]]
-
-    pl = gpd.read_file(RAW / "plans.gpkg")
-    pl["appr"] = pd.to_datetime(pl.pl_date_8, errors="coerce").dt.year
-    pl["dens"] = pd.to_numeric(pl.pq_authorised_quantity_120, errors="coerce") / (pl.area / 1000)
-    pl = pl[(pl.area / 1000 < 1000) & (pl.dens > 0) & pl.appr.notna()]
-    on_plan = gpd.sjoin(pt, pl[["appr", "dens", "geometry"]], predicate="within")[["oid_mivne", "appr", "dens"]]
-    return dict(b=b, pt=pt.set_index("oid_mivne").geometry, d=d, near_par=near_par, near_bld=near_bld,
-                on_bld=on_bld, near_pm=near_pm, on_plan=on_plan)
+    return dict(b=b, pt=pt.set_index("oid_mivne").geometry, d=d, near_par=near_par, near_bld=near_bld)
 
 
 def snapshot(T, P):
@@ -106,22 +101,15 @@ def snapshot(T, P):
         return (k["median"] * k["size"]).groupby(k.oid_mivne).sum() / k.groupby("oid_mivne")["size"].sum()
     s["rel_price_T"] = o.map(area_rel(T - 5, T))
     s["price_trend_T"] = s.rel_price_T / o.map(area_rel(T - 10, T - 5))
-    own = d[(d.yr >= T - 5) & (d.yr < T)].groupby("parcel").size()
-    s["turnover_T"] = s.ms_gush_vechelka.astype(float).map(own).fillna(0) / s.est_units.clip(lower=1)
 
     ev = b.loc[(b.event_year <= T) & b.resid, "oid_mivne"]  # ponytail: same set as before the filter moved; try all events
     nb = P["near_bld"][P["near_bld"].other.isin(ev)]
     s["n_events_300m_T"] = o.map(nb.groupby("oid_mivne").size()).fillna(0)
     evp = P["pt"].loc[ev]
     s["dist_event_T"] = P["pt"].loc[o].distance(evp.union_all()).values if len(evp) else 5000
-
-    ob = P["on_bld"]
-    s["tama38_T"] = o.isin(ob[(ob.yr < T) & ob.tama38].oid_mivne).astype(int)
-    npm = P["near_pm"][(P["near_pm"].yr >= T - 5) & (P["near_pm"].yr < T)]
-    s["newbuild_300m_T"] = o.map(npm.groupby("oid_mivne").size()).fillna(0)
-    s["newunits_300m_T"] = o.map(npm.groupby("oid_mivne").units.sum()).fillna(0)
-    op = P["on_plan"][P["on_plan"].appr < T]
-    s["plan_density_T"] = o.map(op.groupby("oid_mivne").dens.max())
+    # renewals pile up over time (avg 0.21 nearby in 2011, 5.5 in 2026): rank within the year so T values compare
+    for c in ("n_events_300m_T", "dist_event_T"):
+        s[c] = s[c].rank(pct=True, method="min")  # ties take the lowest rank: "no renewal nearby" stays ~0 every year
     known = [c for c, yr in RAIL_KNOWN.items() if yr <= T]
     s["dist_rail_T"] = s[known].min(axis=1) if known else np.nan
     return s
@@ -164,7 +152,7 @@ def evaluate():
         tr, te = pd.concat([snaps[t] for t in train_T]), snaps[test_T].copy()
         te["random"] = np.random.default_rng(0).random(len(te))
         # simple rule: old, big plot, little built
-        te["rule"] = (te.year.fillna(1970) < 1975).astype(int) + te.parcel_m2.rank(pct=True) - te.parcel_far.rank(pct=True)
+        te["rule"] = (te.year.fillna(1970) < 1975).astype(int) + te.parcel_m2.rank(pct=True).fillna(.5) -te.parcel_far.rank(pct=True).fillna(.5)
         for name, feats in [("v1-like", V1_LIKE), ("tlv full", FEATS)]:
             te[name] = fit(tr, feats).predict(te)
         for name in ["random", "rule", "v1-like", "tlv full"]:
@@ -181,7 +169,7 @@ def evaluate():
     imp = permutation_importance(m.m, te[m.feats], te.y, scoring="average_precision", n_repeats=5, random_state=0)
     print("\nimportance on 2024-26 (drop in AP):\n",
           pd.Series(imp.importances_mean, m.feats).sort_values(ascending=False).round(4).to_string())
-    save(te, "predictions_2023.gpkg")
+    save(te, f"predictions_{SNAPS[-1]}.gpkg")
 
 
 def forecast(T=2026):

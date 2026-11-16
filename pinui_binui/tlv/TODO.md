@@ -27,8 +27,8 @@ the same as the v1-style features (25/80). Headline results are not trustworthy 
 - [x] Universe filter uses zoning as of T (same nearest-building rule). Totals: 30/78 projects @5% (was 27/80),
       40 @10% (was 46), top-100 hits 21 (was 13). Within noise: the leak was small
 - [ ] Nearby-event features still count only events on lots residential today; try all events before T
-- [ ] Check `zone_name` (TAMA 38 policy, ~2017-19): now the top feature, likely the same kind of leak for T < policy year
-- [ ] `share_70plus` is 2022 only (mild leak for 2011-2020 snapshots)
+- [x] Check `zone_name`: plan 9086 took effect 22 Apr 2020, so it leaked into earlier snapshots. Dropped (2026-11-16)
+- [x] `share_70plus` is 2022 only: kept and flagged as a mild leak (no older census in the data)
 - [ ] Always report a "no land use" row in the backtest as the defensible floor
 
 ## 2. Prune features (rerun after the remaining leak checks in 1)
@@ -51,7 +51,7 @@ preserved -0.001, newbuild_300m_T -0.001.
 No variant is clearly better: differences of a few projects are noise at this size. Pruning alone won't
 fix the model; new honest signal is needed (section 3).
 
-- [ ] Drop turnover_T and newunits_300m_T (negative in both runs)
+- [x] Drop turnover_T and newunits_300m_T (done 2026-11-16 with plan_density_T and the permit features)
 - [ ] Rerun ablation after the leak checks, then decide the rest
 
 ## 3. New features (ordered by expected gain)
@@ -69,3 +69,21 @@ fix the model; new honest signal is needed (section 3).
 - [ ] Project coverage: model finds 11 projects at both 5% and 10% in 2024-26 (ranks a few big projects
       high, misses 13 entirely). Try plot/project-level scoring or count each project once in top-N
 - [ ] README: drop the stale "before the pillars fix" note (rerun on 2026-11-09 matches the table exactly)
+
+## 5. Hyperparameter tuning (next session)
+
+Benchmark on cleaned data (2026-11-16, `tlv/benchmark.py`, untuned, depth 4 / lr 0.05 / 300 trees): all four
+models are within 2-6 projects of each other. HistGradientBoosting leads the top 100 (35) and AUC (0.804);
+XGBoost / LightGBM lead projects @10% (51-52); TabPFN ties @5% (37) but is weak in 2016. Results in
+`data/tlv/benchmark/` and the Benchmarks section of the data-check doc.
+
+- [ ] Tune with scikit-learn `GridSearchCV` for HistGradientBoosting, XGBoost and LightGBM
+- [ ] **Do not use the default `cv`**: it shuffles rows across years and leaks the future. Pass the time windows
+      as `cv` (a list of (train_idx, test_idx): train on all snapshots before T, validate on T), and keep the last
+      window (test 2022) out of the search entirely, so it stays an honest final test
+- [ ] Scoring: `average_precision` (rare target); report projects @5% / @10% and top-100 hits on the final test
+- [ ] Grid to start: max_depth 3/4/6, learning_rate 0.03/0.05/0.1, n_estimators 200/400/800, min samples per leaf,
+      L2 regularization, subsample / colsample (XGBoost, LightGBM)
+- [ ] Keep `class_weight="balanced"` / `scale_pos_weight` fixed; seed-average the final comparison (3 seeds)
+- [ ] TabPFN has few parameters: instead try more training rows (newer versions allow more than 10k) or an
+      ensemble of several negative samples

@@ -33,26 +33,20 @@ COLUMNS = [  # name, group, meaning, unit, source, depends on snapshot year
     ("n_bldg_parcel", "plot", "Structures on the same plot", "count", "computed", "no"),
     ("preserved", "zoning", "Building or site listed for preservation", "0/1", "TLV GIS preservation", "no"),
     ("landuse", "zoning", "Land-use class of the lot (e.g. מגורים ב)", "", "TLV GIS land-use lots", "no"),
-    ("zone_name", "zoning", "TAMA 38 policy zone number (name in zone_desc, not used by the model)", "", "TLV GIS TAMA 38 policy", "no"),
     ("share_70plus", "place", "Share of residents aged 70+ in the statistical area (2022)", "share", "TLV GIS statistical areas", "no"),
     ("pop_per_dunam", "place", "Residents per dunam in the statistical area (2022)", "people/dunam", "TLV GIS statistical areas", "no"),
     ("arnona_zone", "place", "Residential property-tax zone (1-5)", "code", "TLV GIS arnona", "no"),
     ("dist_rail_T", "rail", "Distance to nearest rail/metro line whose route was public by T (Red 2010, Purple 2016, Green 2017, metro 2021)", "m", "TLV GIS rail", "yes"),
     ("rel_price_T", "market", "Apartment price per m2 within 300 m in T-5..T-1, relative to the city median each year (1.1 = 10% above)", "ratio", "Tax Authority deals (odata.org.il)", "yes"),
     ("price_trend_T", "market", "rel_price_T divided by the same measure 5 years earlier", "ratio", "Tax Authority deals", "yes"),
-    ("turnover_T", "market", "Apartment sales on the plot in T-5..T-1 per estimated apartment", "ratio", "Tax Authority deals", "yes"),
-    ("n_events_300m_T", "activity", "Buildings within 300 m that had entered renewal by T", "count", "computed", "yes"),
-    ("dist_event_T", "activity", "Distance to nearest building that had entered renewal by T", "m", "computed", "yes"),
-    ("tama38_T", "activity", "A TAMA 38 permit request was opened on the building before T", "0/1", "TLV GIS permits (from 2012)", "yes"),
-    ("newbuild_300m_T", "activity", "New-building permit requests within 300 m in T-5..T-1", "count", "TLV GIS permits (from 2012)", "yes"),
-    ("newunits_300m_T", "activity", "Housing units in those requests", "units", "TLV GIS permits (from 2012)", "yes"),
-    ("plan_density_T", "activity", "Highest approved housing density of plans covering the building, approved before T", "units/dunam", "XPLAN (online plans, 2011+)", "yes"),
+    ("n_events_300m_T", "activity", "Buildings within 300 m that had entered renewal by T, as a rank among all buildings that year (1 = most)", "rank 0-1", "computed", "yes"),
+    ("dist_event_T", "activity", "Distance to nearest building that had entered renewal by T, as a rank among all buildings that year (1 = farthest)", "rank 0-1", "computed", "yes"),
 ]
 
 README = [
-    ("What this is", "Tel Aviv residential buildings and the 26 features the model trains on."),
+    ("What this is", "Tel Aviv residential buildings and the features the model trains on (see columns)."),
     ("buildings", "One row per building on residential land: fixed facts and when it entered renewal (event_year)."),
-    ("training_rows", "One row per building per snapshot year T (2011, 2014, 2017, 2020, 2023). Only buildings not yet in renewal and already built at T. Features ending in _T use only data from before T. Backtest: train on 2011-2020, test on 2023. The forecast model trains on all five."),
+    ("training_rows", "One row per building per snapshot year T (2010, 2013, 2016, 2019, 2022), so the last target window ends in 2025. Only buildings not yet in renewal and already built at T. Features ending in _T use only data from before T. Backtest: train on earlier snapshots, test on the next (last: train 2010-2019, test 2022, outcomes 2023-2025). The forecast model trains on all five."),
     ("forecast_2026", "Snapshot 2026 with the forecast score for 2027-2029."),
     ("columns", "What every column means, its unit and source."),
     ("Scores", "Rankings, not probabilities: higher = more like buildings that entered renewal."),
@@ -62,15 +56,15 @@ README = [
 def main():
     P = m.setup()
     b = gpd.read_file(m.D / "buildings.gpkg")
-    text = b.set_index("oid_mivne")[m.CATS + ["zone_desc"]]  # model.setup turns these into codes; export the words
+    text = b.set_index("oid_mivne")[m.CATS]  # model.setup turns these into codes; export the words
     p = b.geometry.representative_point().to_crs(4326)
     b["lat"], b["lon"] = p.y.round(6), p.x.round(6)
     loc = b.set_index("oid_mivne")[["lat", "lon"]]
 
     def tidy(df):
-        df = df.drop(columns=m.CATS + ["zone_desc"], errors="ignore").join(text, on="oid_mivne").join(loc, on="oid_mivne")
+        df = df.drop(columns=m.CATS, errors="ignore").join(text, on="oid_mivne").join(loc, on="oid_mivne")
         first = ["oid_mivne", "lat", "lon", "ms_gush_vechelka", "T", "y", "event_year", "event_kind", "event_id"]
-        cols = first + (["score"] if "score" in df else []) + m.FEATS + ["zone_desc"]
+        cols = first + (["score"] if "score" in df else []) + m.FEATS
         return pd.DataFrame(df[[c for c in cols if c in df]]).round(4)
 
     snaps = pd.concat([m.snapshot(T, P) for T in m.SNAPS])
@@ -78,7 +72,8 @@ def main():
     fc = gpd.read_file(m.D / "forecast_2026.gpkg", ignore_geometry=True)
     fc = fc.merge(b[["oid_mivne", "ms_gush_vechelka"]], on="oid_mivne", how="left")
     fc = tidy(fc).sort_values("score", ascending=False)
-    bld = b[b.oid_mivne.isin(P["b"].oid_mivne)].drop(columns="geometry")
+    # buildings the model ever sees (residential at some snapshot T, or in the forecast); setup no longer filters
+    bld = b[b.oid_mivne.isin(pd.concat([snaps.oid_mivne, fc.oid_mivne]))].drop(columns=["geometry", "zone_name", "zone_desc"], errors="ignore")
     bld = bld[["oid_mivne", "lat", "lon"] + [c for c in bld.columns if c not in ("oid_mivne", "lat", "lon")]]
     cols = pd.DataFrame(COLUMNS, columns=["column", "group", "meaning", "unit", "source", "changes with T"])
     readme = pd.DataFrame(README, columns=["sheet", "description"])

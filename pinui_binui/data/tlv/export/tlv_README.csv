@@ -1,7 +1,7 @@
 ﻿sheet,description
-What this is,Tel Aviv residential buildings and the 26 features the model trains on.
+What this is,Tel Aviv residential buildings and the features the model trains on (see columns).
 buildings,One row per building on residential land: fixed facts and when it entered renewal (event_year).
-training_rows,"One row per building per snapshot year T (2011, 2014, 2017, 2020, 2023). Only buildings not yet in renewal and already built at T. Features ending in _T use only data from before T. Backtest: train on 2011-2020, test on 2023. The forecast model trains on all five."
+training_rows,"One row per building per snapshot year T (2010, 2013, 2016, 2019, 2022), so the last target window ends in 2025. Only buildings not yet in renewal and already built at T. Features ending in _T use only data from before T. Backtest: train on earlier snapshots, test on the next (last: train 2010-2019, test 2022, outcomes 2023-2025). The forecast model trains on all five."
 forecast_2026,Snapshot 2026 with the forecast score for 2027-2029.
 columns,"What every column means, its unit and source."
 Scores,"Rankings, not probabilities: higher = more like buildings that entered renewal."

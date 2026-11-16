@@ -34,7 +34,7 @@ A renewal project (complex or plan) counts as **found** if one of its buildings 
 - **Which buildings count as residential is also decided on zoning as of *T*** (2026-11-16), so lots rezoned
   to housing by a later plan are no longer in the training set. Results moved within noise (27/80 → 30/78).
 - The honest model is only slightly better than the v1-style features. Next steps are in [TODO.md](TODO.md).
-- Most important (2024–26): TAMA 38 policy zone, year built, plot size, land use, share of residents 70+.
+- (Before the 2026-11-16 cleaning, not rerun since) Most important (2024–26): TAMA 38 policy zone, year built, plot size, land use, share of residents 70+.
 
 To check the data yourself: `python tlv/export.py` writes `data/tlv/export/tlv_dataset.xlsx`
 (sheets README, columns, buildings, training_rows, forecast_2026) and the same tables as CSV.
@@ -47,14 +47,15 @@ To check the data yourself: `python tlv/export.py` writes `data/tlv/export/tlv_d
 |---|---|---|
 | Building | year built, floors, height, footprint, est. apartments, pillars, asbestos | Tel Aviv GIS buildings (90–98% coverage) |
 | Plot | plot size, built-up ratio, buildings per plot | Tel Aviv GIS parcels |
-| Zoning | land-use class (residential A/B/C/special…), TAMA 38 policy zone, preservation | Tel Aviv GIS |
+| Zoning | land-use class (residential A/B/C/special…), preservation (TAMA 38 policy zone dropped: plan 9086 took effect 22 Apr 2020) | Tel Aviv GIS |
 | Place | residents 70+ share, population density, residential arnona zone | Tel Aviv GIS (statistical areas 2022, arnona) |
 | Rail | distance to Red/Purple/Green line or metro, counted only once each route was public | Tel Aviv GIS |
 | Market (before T) | area price vs city, 5-year price trend, sales turnover | Tax Authority deals via odata.org.il |
-| Activity (before T) | renewal events within 300 m, distance to nearest, TAMA 38 permit, new-building permits and units within 300 m, approved plan density | Tel Aviv permits (from 2012), XPLAN plans |
+| Activity (before T) | renewal events within 300 m, distance to nearest, each ranked within the snapshot year | computed from renewal events |
 
 Known approximations: route "known" years (Red 2010, Purple 2016, Green 2017, metro 2021) are rough;
-statistical-area ages are from 2022 only; permits start in 2012; 66 buildings in complexes without a
+statistical-area ages are from 2022 only; the city permits layer only holds recent files (35 requests opened in
+2017, 795+ a year from 2020), so permit features were dropped (2026-11-16); 66 buildings in complexes without a
 declaration date are left out.
 
 ## Run
