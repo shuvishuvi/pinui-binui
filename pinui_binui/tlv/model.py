@@ -35,10 +35,12 @@ V1_LIKE = ["year", "floors", "footprint_m2", "parcel_m2", "parcel_far", "rel_pri
 def setup():
     b = gpd.read_file(D / "buildings.gpkg")
     b = b[~b.undated_complex.astype(bool)]
-    # Pinui Binui is about housing: plans on public/commercial lots are other redevelopment (32% of plan events)
-    b = b[b.landuse.fillna("").str.contains("מגורים")].reset_index(drop=True)
-    for c in CATS:  # stable integer codes; rare classes -> "other"
-        top = b[c].value_counts().index[:15]
+    # Pinui Binui is about housing: plans on public/commercial lots are other redevelopment (32% of plan events).
+    # Filtered per snapshot on zoning as of T (today's zoning was often set by the plan being predicted)
+    b = b.reset_index(drop=True)
+    b["resid"] = b.landuse.fillna("").str.contains("מגורים")
+    for c in CATS:  # stable integer codes from residential lots; rare classes -> "other"
+        top = b.loc[b.resid, c].value_counts().index[:15]
         b[c] = pd.Categorical(b[c].where(b[c].isin(top), "other")).codes
     pt = gpd.GeoDataFrame(b[["oid_mivne"]], geometry=b.representative_point(), crs=CRS)
     buf = gpd.GeoDataFrame(b[["oid_mivne"]], geometry=pt.buffer(R), crs=CRS)
@@ -85,6 +87,16 @@ def snapshot(T, P):
     s = b[(b.event_year.isna() | (b.event_year > T)) & (b.year.isna() | (b.year <= T))].copy()
     s["y"] = s.event_year.between(T + 1, T + H).astype(int)
     s["T"] = T
+    # zoning set by a plan that took effect after T is unknown at T; a gap would itself flag "plan coming",
+    # so borrow the land use of the nearest building whose zoning already existed, then keep residential-at-T
+    late = s.landuse_year > T
+    if late.any():
+        pre = b[~(b.landuse_year > T)]
+        ok = gpd.GeoDataFrame(pre[["landuse", "resid"]], geometry=P["pt"].loc[pre.oid_mivne].values, crs=CRS)
+        q = gpd.GeoDataFrame(geometry=P["pt"].loc[s.oid_mivne[late]].values, crs=CRS, index=s.index[late])
+        nn = gpd.sjoin_nearest(q, ok, how="left").groupby(level=0)[["landuse", "resid"]].first()
+        s.loc[late, ["landuse", "resid"]] = nn
+    s = s[s.resid.astype(bool)]
     o = s.oid_mivne
 
     d = P["d"]
@@ -97,7 +109,7 @@ def snapshot(T, P):
     own = d[(d.yr >= T - 5) & (d.yr < T)].groupby("parcel").size()
     s["turnover_T"] = s.ms_gush_vechelka.astype(float).map(own).fillna(0) / s.est_units.clip(lower=1)
 
-    ev = b.loc[b.event_year <= T, "oid_mivne"]
+    ev = b.loc[(b.event_year <= T) & b.resid, "oid_mivne"]  # ponytail: same set as before the filter moved; try all events
     nb = P["near_bld"][P["near_bld"].other.isin(ev)]
     s["n_events_300m_T"] = o.map(nb.groupby("oid_mivne").size()).fillna(0)
     evp = P["pt"].loc[ev]
@@ -110,14 +122,6 @@ def snapshot(T, P):
     s["newunits_300m_T"] = o.map(npm.groupby("oid_mivne").units.sum()).fillna(0)
     op = P["on_plan"][P["on_plan"].appr < T]
     s["plan_density_T"] = o.map(op.groupby("oid_mivne").dens.max())
-    # zoning set by a plan that took effect after T is unknown at T; a gap would itself flag "plan coming",
-    # so borrow the land use of the nearest building whose zoning already existed
-    late = s.landuse_year > T
-    if late.any():
-        ok = gpd.GeoDataFrame(b.loc[~(b.landuse_year > T), ["landuse"]], geometry=P["pt"].loc[b.oid_mivne[~(b.landuse_year > T)]].values, crs=CRS)
-        q = gpd.GeoDataFrame(geometry=P["pt"].loc[o[late]].values, crs=CRS, index=s.index[late])
-        nn = gpd.sjoin_nearest(q, ok, how="left").groupby(level=0).landuse.first()
-        s.loc[late, "landuse"] = nn
     known = [c for c, yr in RAIL_KNOWN.items() if yr <= T]
     s["dist_rail_T"] = s[known].min(axis=1) if known else np.nan
     return s

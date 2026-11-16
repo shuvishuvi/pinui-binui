@@ -24,8 +24,9 @@ the same as the v1-style features (25/80). Headline results are not trustworthy 
       at T (not "unknown": a gap would itself say "plan coming")
 - [x] Merge spelling variants (`ב'` = `ב`)
 - [x] Result: 27/80 projects (was 43), top-100 hits 13 (was 87). The old gain was leakage. README updated.
-- [ ] Universe filter still uses today's zoning (`landuse` contains מגורים): lots rezoned to residential after T
-      are in the training set only because of the future plan. Decide: use zoning as of T for the filter too
+- [x] Universe filter uses zoning as of T (same nearest-building rule). Totals: 30/78 projects @5% (was 27/80),
+      40 @10% (was 46), top-100 hits 21 (was 13). Within noise: the leak was small
+- [ ] Nearby-event features still count only events on lots residential today; try all events before T
 - [ ] Check `zone_name` (TAMA 38 policy, ~2017-19): now the top feature, likely the same kind of leak for T < policy year
 - [ ] `share_70plus` is 2022 only (mild leak for 2011-2020 snapshots)
 - [ ] Always report a "no land use" row in the backtest as the defensible floor

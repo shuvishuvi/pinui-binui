@@ -11,7 +11,7 @@ A building **enters renewal** in the first year either happens:
 
 In Tel Aviv the plan usually comes first (200 of 204 buildings with both). Buildings already in a
 process are left out, so the model looks for **new** entries, not projects already under way.
-Only buildings on residential land (`landuse` contains מגורים) are scored: 32% of plan events were on
+Only buildings on residential land at the snapshot year (`landuse` contains מגורים, zoning as of *T*) are scored: 32% of plan events were on
 public or commercial lots, which is other redevelopment, not Pinui Binui.
 
 ## Results
@@ -21,18 +21,20 @@ A renewal project (complex or plan) counts as **found** if one of its buildings 
 
 | Test window | Projects | Random | Simple rule | v1-style features | **Tel Aviv model** | Top-100 hits |
 |---|---|---|---|---|---|---|
-| 2017 → 2018–20 | 29 | 7 | 7 | 2 | **5** | 2 |
-| 2020 → 2021–23 | 27 | 4 | 1 | 11 | **11** | 4 |
-| 2023 → 2024–26 | 24 | 7 | 3 | 12 | **11** | 7 |
-| **Total** | **80** | **18** | **11** | **25** | **27 (34%)** | **13** |
+| 2017 → 2018–20 | 25 | 6 | 7 | 2 | **4** | 0 |
+| 2020 → 2021–23 | 29 | 6 | 0 | 9 | **11** | 10 |
+| 2023 → 2024–26 | 24 | 6 | 3 | 13 | **15** | 11 |
+| **Total** | **78** | **18** | **10** | **24** | **30 (38%)** | **21** |
 
-- AUC 0.64 / 0.82 / 0.56. At the top 10% the model finds 46 of 80 projects (v1-style 33, random 26).
+- AUC 0.50 / 0.86 / 0.63. At the top 10% the model finds 40 of 78 projects (v1-style 31, random 30).
 - **Land use is dated** (2026-11-09 fix): the city's land-use layer is today's zoning, and renewal plans
   rezone lots (e.g. מגורים ב' / מגורים, מסחר ותעסוקה come from 2018–2025 plans). At snapshot *T*, zoning
   from a plan that took effect after *T* is replaced by the nearest building's zoning that existed at *T*.
   Before the fix the model looked far better (43/80 projects, 87 top-100 hits); that was leakage.
+- **Which buildings count as residential is also decided on zoning as of *T*** (2026-11-16), so lots rezoned
+  to housing by a later plan are no longer in the training set. Results moved within noise (27/80 → 30/78).
 - The honest model is only slightly better than the v1-style features. Next steps are in [TODO.md](TODO.md).
-- Most important (2024–26): TAMA 38 policy zone, plot size, year built, share of residents 70+, distance to rail.
+- Most important (2024–26): TAMA 38 policy zone, year built, plot size, land use, share of residents 70+.
 
 To check the data yourself: `python tlv/export.py` writes `data/tlv/export/tlv_dataset.xlsx`
 (sheets README, columns, buildings, training_rows, forecast_2026) and the same tables as CSV.
