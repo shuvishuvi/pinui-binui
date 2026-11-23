@@ -1,0 +1,7 @@
+model,setting,params,AP_search,AUC,AP,projects,found@5%,found@10%,hits@100
+hgb,default,"{'max_depth': 4, 'learning_rate': 0.05, 'max_iter': 300}",0.0178,0.6302,0.0285,23.0,7.0,11.0,2.0
+hgb,tuned,"{'learning_rate': 0.03, 'max_depth': 4, 'max_iter': 25}",0.049,0.614,0.0262,23.0,5.0,11.0,0.0
+xgboost,default,"{'max_depth': 4, 'learning_rate': 0.05, 'n_estimators': 300}",0.025,0.6519,0.0301,23.0,9.0,10.6667,1.0
+xgboost,tuned,"{'learning_rate': 0.05, 'max_depth': 6, 'n_estimators': 25}",0.055,0.6251,0.027,23.0,6.3333,10.6667,1.3333
+lightgbm,default,"{'max_depth': 4, 'learning_rate': 0.05, 'n_estimators': 300}",0.0227,0.6458,0.0294,23.0,8.6667,10.3333,1.6667
+lightgbm,tuned,"{'learning_rate': 0.05, 'max_depth': 4, 'n_estimators': 25}",0.0477,0.6032,0.0266,23.0,6.6667,10.0,0.0

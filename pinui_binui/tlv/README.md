@@ -33,6 +33,10 @@ Rerun on 2026-11-23 after the leak fixes below (`python tlv/model.py eval`).
 - Benchmark (`tlv/benchmark.py`, 3 seeds, 76 projects): found in the top 5% random 20.3, v1-style 21.3, HistGradientBoosting 22.7,
   XGBoost 23.7, LightGBM 25.3, TabPFN 22.7; top-100 hits 5.7 / 17.3 / 6.7 / 7.3 / 7.0 / 11.3; mean AUC 0.51 / 0.61 / 0.65 / 0.66 / 0.65 / 0.61.
   The simple rule has the best mean AUC (0.71) but finds the fewest projects. TabPFN trains on a 10k-row sample (Colab).
+- **Tuning did not help** (2026-11-23, `tlv/tune.py`, GridSearchCV on time windows, 48 settings per model: depth, learning rate, trees).
+  Average precision in the search rose from about 0.02 to 0.05, but on the untouched 2022 window it fell for all three models
+  (HistGradientBoosting 0.0285 to 0.0262, XGBoost 0.0301 to 0.0270, LightGBM 0.0294 to 0.0266; projects @5% 7.0 to 5.0, 9.0 to 6.3,
+  8.7 to 6.7). The defaults stay.
 - **Facts are dated**, because renewal plans change them:
   - *Land use* (2026-11-09): zoning set by a plan that took effect after *T* is replaced by the nearest building's
     zoning that existed at *T*. Which buildings count as residential uses the same rule (2026-11-16).
@@ -98,6 +102,7 @@ python tlv/model.py eval       # 3-window backtest vs baselines
 python tlv/model.py forecast   # 2027-2029 forecast
 python tlv/export.py           # Excel + CSV; stops if they differ from the model's features
 python tlv/benchmark.py xgboost lightgbm   # from the exported CSV
+python tlv/tune.py             # GridSearchCV on time windows, about 8 minutes
 python tlv/map_export.py       # tlv/map/tlv_map.html
 ```
 

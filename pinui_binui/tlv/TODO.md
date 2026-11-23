@@ -104,13 +104,20 @@ signal first (section 3).
 - [x] TabPFN rerun on Colab with the new `tlv_training_rows.csv` (2026-11-23). The old result is kept as `results_tabpfn_LEAKED_2026-11-16.csv`
 - [x] Data-check doc updated (2026-11-23), old sections kept as the record
 - [ ] Republish the online map (the local one is rebuilt)
-- [ ] Tune with scikit-learn `GridSearchCV` for HistGradientBoosting, XGBoost and LightGBM
-- [ ] **Do not use the default `cv`**: it shuffles rows across years and leaks the future. Pass the time windows
+- [x] Tune with scikit-learn `GridSearchCV` (2026-11-23, `tlv/tune.py`): search AP about 0.02 -> 0.05, but 2022 got worse for all three
+      (AP 0.0285 -> 0.0262, 0.0301 -> 0.0270, 0.0294 -> 0.0266). Defaults stay. Best tree count was always the smallest tried (25)
+- [x] **Do not use the default `cv`**: it shuffles rows across years and leaks the future. Pass the time windows
       as `cv` (a list of (train_idx, test_idx): train on all snapshots before T, validate on T), and keep the last
       window (test 2022) out of the search entirely, so it stays an honest final test
-- [ ] Scoring: `average_precision` (rare target); report projects @5% / @10% and top-100 hits on the final test
-- [ ] Grid to start: max_depth 3/4/6, learning_rate 0.03/0.05/0.1, n_estimators 200/400/800, min samples per leaf,
-      L2 regularization, subsample / colsample (XGBoost, LightGBM)
-- [ ] Keep `class_weight="balanced"` / `scale_pos_weight` fixed; seed-average the final comparison (3 seeds)
+- [x] Scoring: `average_precision` (rare target); report projects @5% / @10% and top-100 hits on the final test
+- [x] Grid: max_depth 2/3/4/6, learning_rate 0.03/0.05/0.1, trees 25/50/100/300. Larger grids (leaf size, L2, colsample) took too long and were
+      not finished; an earlier search outside the repo also picked its smallest tree count (50)
+- [x] Keep `class_weight="balanced"` / `scale_pos_weight` fixed; seed-average the final comparison (3 seeds)
+- [ ] **Another session: try different tuning settings** (`GRIDS` in `tlv/tune.py`; keep the time windows and 2022 out of the search, and
+      keep each run to minutes, about 50 settings per model):
+      - other parameters, with depth / rate / trees at the defaults: leaf size (20 / 100 / 300), L2 (1 / 10 / 100), row and column sampling (0.4 / 0.6 / 0.8)
+      - class weight: none, square root of balanced, balanced
+      - a different score: project-based (projects @5%) or AUC instead of average precision
+      - more validation windows (test 2013 too, or yearly snapshots), so the choice rests on more than 2
 - [ ] TabPFN has few parameters: instead try more training rows (newer versions allow more than 10k) or an
       ensemble of several negative samples
