@@ -13,7 +13,10 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score, average_precision_score
 
-NOT_FEATS = {"oid_mivne", "lat", "lon", "ms_gush_vechelka", "T", "y", "event_year", "event_kind", "event_id", "score"}
+# explicit list (export.py checks it equals model.FEATS): a new CSV column must never become a feature by accident
+FEATS = ["year", "floors", "height", "footprint_m2", "est_units", "pillars", "asbestos", "parcel_m2", "parcel_far",
+         "n_bldg_parcel", "preserved", "landuse", "share_70plus", "pop_per_dunam", "arnona_zone", "dist_rail_T",
+         "rel_price_T", "price_trend_T", "n_events_300m_T", "dist_event_T"]
 CAT = "landuse"
 V1_LIKE = ["year", "floors", "footprint_m2", "parcel_m2", "parcel_far", "rel_price_T", "n_events_300m_T", "dist_event_T"]
 TABPFN_MAX = 10_000  # TabPFN v2 is built for up to 10k training rows
@@ -21,10 +24,8 @@ TABPFN_MAX = 10_000  # TabPFN v2 is built for up to 10k training rows
 
 def load(csv):
     t = pd.read_csv(csv)
-    top = t[CAT].value_counts().index[:15]  # same as model.py: rare land-use classes -> "other"
-    t[CAT] = pd.Categorical(t[CAT].where(t[CAT].isin(top), "other"))
-    feats = [c for c in t.columns if c not in NOT_FEATS]
-    return t, feats
+    t[CAT] = pd.Categorical(t[CAT])  # rare classes are already "other"
+    return t, FEATS
 
 
 def metrics(te, p):

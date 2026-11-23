@@ -51,9 +51,11 @@ def setup():
     # Filtered per snapshot on zoning as of T (today's zoning was often set by the plan being predicted)
     b = b.reset_index(drop=True)
     b["resid"] = b.landuse.fillna("").str.contains("מגורים")
+    names = {}  # code -> class name, so the export can write the words the model saw
     for c in CATS:  # stable integer codes from residential lots; rare classes -> "other"
         top = b.loc[b.resid, c].value_counts().index[:15]
-        b[c] = pd.Categorical(b[c].where(b[c].isin(top), "other")).codes
+        cat = pd.Categorical(b[c].where(b[c].isin(top), "other"))
+        b[c], names[c] = cat.codes, dict(enumerate(cat.categories))
     pt = gpd.GeoDataFrame(b[["oid_mivne"]], geometry=b.representative_point(), crs=CRS)
     buf = gpd.GeoDataFrame(b[["oid_mivne"]], geometry=pt.buffer(R), crs=CRS)
 
@@ -74,7 +76,18 @@ def setup():
     par = gpd.GeoDataFrame(par[["parcel"]], geometry=par.representative_point(), crs=CRS).drop_duplicates("parcel")
     near_par = gpd.sjoin(buf, par[par.parcel.isin(d.parcel)], predicate="contains")[["oid_mivne", "parcel"]]
     near_bld = gpd.sjoin(buf, pt.rename(columns={"oid_mivne": "other"}), predicate="contains")[["oid_mivne", "other"]]
-    return dict(b=b, pt=pt.set_index("oid_mivne").geometry, d=d, near_par=near_par, near_bld=near_bld)
+    return dict(b=b, pt=pt.set_index("oid_mivne").geometry, d=d, near_par=near_par, near_bld=near_bld, names=names)
+
+
+def as_of(T, s, P, year, cols):
+    """Facts set after T (zoning, plots) are unknown at T. A gap would itself flag "plan coming",
+    so borrow them from the nearest building whose facts already existed."""
+    late = s[year] > T
+    if late.any():
+        pre = P["b"][~(P["b"][year] > T)].dropna(subset=cols)
+        ok = gpd.GeoDataFrame(pre[cols], geometry=P["pt"].loc[pre.oid_mivne].values, crs=CRS)
+        q = gpd.GeoDataFrame(geometry=P["pt"].loc[s.oid_mivne[late]].values, crs=CRS, index=s.index[late])
+        s.loc[late, cols] = gpd.sjoin_nearest(q, ok, how="left").groupby(level=0)[cols].first()
 
 
 def snapshot(T, P):
@@ -82,16 +95,10 @@ def snapshot(T, P):
     s = b[(b.event_year.isna() | (b.event_year > T)) & (b.year.isna() | (b.year <= T))].copy()
     s["y"] = s.event_year.between(T + 1, T + H).astype(int)
     s["T"] = T
-    # zoning set by a plan that took effect after T is unknown at T; a gap would itself flag "plan coming",
-    # so borrow the land use of the nearest building whose zoning already existed, then keep residential-at-T
-    late = s.landuse_year > T
-    if late.any():
-        pre = b[~(b.landuse_year > T)]
-        ok = gpd.GeoDataFrame(pre[["landuse", "resid"]], geometry=P["pt"].loc[pre.oid_mivne].values, crs=CRS)
-        q = gpd.GeoDataFrame(geometry=P["pt"].loc[s.oid_mivne[late]].values, crs=CRS, index=s.index[late])
-        nn = gpd.sjoin_nearest(q, ok, how="left").groupby(level=0)[["landuse", "resid"]].first()
-        s.loc[late, ["landuse", "resid"]] = nn
-    s = s[s.resid.astype(bool)]
+    as_of(T, s, P, "landuse_year", ["landuse", "resid"])
+    as_of(T, s, P, "parcel_year", ["parcel_m2", "parcel_far", "n_bldg_parcel"])
+    s.loc[s.preserved_year > T, "preserved"] = 0  # listed by a later plan = not listed at T
+    s = s[s.resid.astype(bool)]  # residential at T
     o = s.oid_mivne
 
     d = P["d"]
@@ -153,9 +160,9 @@ def evaluate():
         te["random"] = np.random.default_rng(0).random(len(te))
         # simple rule: old, big plot, little built
         te["rule"] = (te.year.fillna(1970) < 1975).astype(int) + te.parcel_m2.rank(pct=True).fillna(.5) -te.parcel_far.rank(pct=True).fillna(.5)
-        for name, feats in [("v1-like", V1_LIKE), ("tlv full", FEATS)]:
+        for name, feats in [("v1-like", V1_LIKE), ("no landuse", [f for f in FEATS if f != "landuse"]), ("tlv full", FEATS)]:
             te[name] = fit(tr, feats).predict(te)
-        for name in ["random", "rule", "v1-like", "tlv full"]:
+        for name in ["random", "rule", "v1-like", "no landuse", "tlv full"]:
             rows.append({"window": f"{test_T}->{test_T + 1}-{test_T + H}", "train pos": int(tr.y.sum()),
                          "model": name, **metrics(te, name)})
         last = (tr, te)
@@ -167,7 +174,7 @@ def evaluate():
     m = fit(tr, FEATS)
     te["score"] = m.predict(te)
     imp = permutation_importance(m.m, te[m.feats], te.y, scoring="average_precision", n_repeats=5, random_state=0)
-    print("\nimportance on 2024-26 (drop in AP):\n",
+    print(f"\nimportance on {SNAPS[-1] + 1}-{SNAPS[-1] + H} (drop in AP):\n",
           pd.Series(imp.importances_mean, m.feats).sort_values(ascending=False).round(4).to_string())
     save(te, f"predictions_{SNAPS[-1]}.gpkg")
 

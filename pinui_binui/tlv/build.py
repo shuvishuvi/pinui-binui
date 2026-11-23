@@ -38,9 +38,11 @@ def main():
     pt_all = gpd.GeoDataFrame(allb[["oid_mivne"]], geometry=allb.representative_point(), crs=CRS)
 
     # parcel: size, how built-up (all structures count), how many buildings share it
-    par = load("tlv_parcels", ["ms_gush_vechelka", "ms_shetach_rashum"])
+    par = load("tlv_parcels", ["ms_gush_vechelka", "ms_shetach_rashum", "tr_chelka"])
+    # plots are today's and renewal re-draws them; parcel_year = when this plot was created (model hides later ones)
+    par["parcel_year"] = pd.to_datetime(pd.to_numeric(par.tr_chelka, errors="coerce"), unit="ms", errors="coerce").dt.year
     par["parcel_m2"] = pd.to_numeric(par.ms_shetach_rashum, errors="coerce").where(lambda s: s > 0).fillna(par.area)
-    pj = within(pt_all, par, ["ms_gush_vechelka", "parcel_m2"])
+    pj = within(pt_all, par, ["ms_gush_vechelka", "parcel_m2", "parcel_year"])
     allb = allb.join(pj, on="oid_mivne")
     g = allb.groupby("ms_gush_vechelka")
     allb["parcel_far"] = g.gross_m2.transform("sum") / allb.parcel_m2
@@ -57,12 +59,18 @@ def main():
     # place-based facts
     # land use is today's zoning; landuse_year = when the plan that set it took effect (model hides later ones)
     lots = load("tlv_landuse_lots", ["t_yeud_karka", "id_taba_kavaa_yeud"])
-    plans = gpd.read_file(RAW / "tlv_plans.geojson", columns=["id_taba", "tr_matan_tokef"], ignore_geometry=True)
+    plans = gpd.read_file(RAW / "tlv_plans.geojson", columns=["id_taba", "taba", "tr_matan_tokef"], ignore_geometry=True)
     plans["landuse_year"] = pd.to_datetime(plans.tr_matan_tokef, unit="ms", errors="coerce").dt.year
     lots = lots.merge(plans[["id_taba", "landuse_year"]], left_on="id_taba_kavaa_yeud", right_on="id_taba", how="left")
     b = b.join(within(pt, lots, ["t_yeud_karka", "landuse_year"]), on="oid_mivne")
     b["landuse"] = b.t_yeud_karka.str.replace("['\"]", "", regex=True).str.split().str.join(" ")  # ב' = ב
-    b["preserved"] = b.oid_mivne.isin(gpd.sjoin(pt, load("tlv_preservation")[["geometry"]], predicate="within").oid_mivne).astype(int)
+    # preservation listing, with the year its plan took effect (empty = plan not named in the layer, treated as old)
+    norm = lambda s: s.astype(str).str.replace(r"[\s'\"]", "", regex=True)
+    pres = load("tlv_preservation", ["st_taba"])
+    pres["preserved_year"] = norm(pres.st_taba).map(plans.landuse_year.groupby(norm(plans.taba)).min())
+    py = gpd.sjoin(pt, pres[["preserved_year", "geometry"]], predicate="within").fillna({"preserved_year": 0}).groupby("oid_mivne").preserved_year.min()
+    b["preserved"] = b.oid_mivne.isin(py.index).astype(int)
+    b["preserved_year"] = b.oid_mivne.map(py).where(lambda s: s > 0)
     st = load("tlv_stat_areas")
     pop = pd.to_numeric(st.sum_pop_all, errors="coerce")
     st["share_70plus"] = (pd.to_numeric(st.g70to79, errors="coerce") + pd.to_numeric(st.g80up, errors="coerce")) / pop
@@ -102,7 +110,7 @@ def main():
     b["undated_complex"] = b.oid_mivne.isin(undated) & b.event_year.isna()
 
     keep = ["oid_mivne", "year", "floors", "height", "footprint_m2", "gross_m2", "est_units", "pillars", "asbestos",
-            "ms_gush_vechelka", "parcel_m2", "parcel_far", "n_bldg_parcel", "landuse", "landuse_year", "preserved",
+            "ms_gush_vechelka", "parcel_m2", "parcel_far", "n_bldg_parcel", "parcel_year", "landuse", "landuse_year", "preserved", "preserved_year",
             "ms_ezor", "share_70plus", "pop_per_dunam", "arnona_zone", "dist_red", "dist_purple", "dist_green",
             "dist_metro", "event_year", "event_id", "event_kind", "undated_complex", "geometry"]
     b = gpd.GeoDataFrame(b[keep], geometry="geometry", crs=CRS)

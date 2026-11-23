@@ -26,14 +26,38 @@ the same as the v1-style features (25/80). Headline results are not trustworthy 
 - [x] Result: 27/80 projects (was 43), top-100 hits 13 (was 87). The old gain was leakage. README updated.
 - [x] Universe filter uses zoning as of T (same nearest-building rule). Totals: 30/78 projects @5% (was 27/80),
       40 @10% (was 46), top-100 hits 21 (was 13). Within noise: the leak was small
+- [x] **Export leak (2026-11-23):** `export.py` re-joined today's land use, so the 2026-11-16 benchmark leaked. Fixed; the export
+      now stops if its features differ from the model's
+- [x] Plots (2026-11-23): `parcel_m2`, `parcel_far`, `n_bldg_parcel` of plots created after T -> nearest older plot (39 positives)
+- [x] `preserved` (2026-11-23): listings by plans after T no longer count (23 of 39 preserved positives were such listings)
+- [x] Forecast (2026-11-23): `forecast_2026.gpkg` predated the cleaning (raw counts, `zone_name`). Rerun; the export now checks it
+- [ ] Survivorship: buildings demolished or rebuilt since T are missing from older snapshots (2016 is no better than random)
 - [ ] Nearby-event features still count only events on lots residential today; try all events before T
 - [x] Check `zone_name`: plan 9086 took effect 22 Apr 2020, so it leaked into earlier snapshots. Dropped (2026-11-16)
 - [x] `share_70plus` is 2022 only: kept and flagged as a mild leak (no older census in the data)
-- [ ] Always report a "no land use" row in the backtest as the defensible floor
+- [x] Always report a "no land use" row in the backtest (added 2026-11-23)
 
-## 2. Prune features (rerun after the remaining leak checks in 1)
+## 2. Prune features
 
-Ablation after the land-use fix, totals over 3 windows (random 18 / 26 / 5, v1-style 25 / 33 / 16):
+Drop-one-column ablation on leak-free data (2026-11-23; HistGradientBoosting + LightGBM averaged, 3 seeds, totals over 3 windows;
+seed noise is about 1.4 projects @5%, 1.7 @10%, 2.3 top-100 hits):
+
+| Variant | Projects @5% | @10% | Top-100 hits | Mean AUC |
+|---|---|---|---|---|
+| all 20 columns | 24.0 | 36.3 | 6.8 | 0.649 |
+| drop landuse | 23.8 | 36.2 | 10.7 | 0.654 |
+| drop dist_event_T | 24.2 | 35.7 | 10.0 | 0.660 |
+| drop share_70plus | 22.7 | 35.3 | 10.0 | 0.656 |
+| drop dist_rail_T | 26.5 | 35.2 | 6.3 | 0.647 |
+| drop parcel_far, n_bldg_parcel, preserved | 24.0 | 34.2 | 8.8 | 0.649 |
+| drop all 3 plot columns | 22.8 | 34.2 | 6.5 | 0.632 |
+| drop landuse, price_trend_T | 23.5 | 36.3 | 12.3 | 0.656 |
+| v1-style (8 columns) | 21.3 | 30.5 | 19.0 | 0.615 |
+
+No column is clearly worth dropping, so all 20 stay: the other single drops move projects @5% by at most 1. Dropping columns
+because of these numbers would fit the test windows.
+
+Older ablation (2026-11-09, before the plot and preservation fixes), totals over 3 windows (random 18 / 26 / 5, v1-style 25 / 33 / 16):
 
 | Variant | Projects @5% | @10% | Top-100 hits |
 |---|---|---|---|
@@ -52,7 +76,7 @@ No variant is clearly better: differences of a few projects are noise at this si
 fix the model; new honest signal is needed (section 3).
 
 - [x] Drop turnover_T and newunits_300m_T (done 2026-11-16 with plan_density_T and the permit features)
-- [ ] Rerun ablation after the leak checks, then decide the rest
+- [x] Rerun ablation after the leak checks (2026-11-23): keep all 20 columns
 
 ## 3. New features (ordered by expected gain)
 
@@ -72,11 +96,14 @@ fix the model; new honest signal is needed (section 3).
 
 ## 5. Hyperparameter tuning (next session)
 
-Benchmark on cleaned data (2026-11-16, `tlv/benchmark.py`, untuned, depth 4 / lr 0.05 / 300 trees): all four
-models are within 2-6 projects of each other. HistGradientBoosting leads the top 100 (35) and AUC (0.804);
-XGBoost / LightGBM lead projects @10% (51-52); TabPFN ties @5% (37) but is weak in 2016. Results in
-`data/tlv/benchmark/` and the Benchmarks section of the data-check doc.
+Benchmark on leak-free data (2026-11-23, `tlv/benchmark.py`, untuned, depth 4 / lr 0.05 / 300 trees), totals of 76 projects:
+projects @5% random 20.3, v1-style 21.3, HistGradientBoosting 22.7, XGBoost 23.7, LightGBM 25.3, TabPFN 22.7; top-100 hits 5.7 / 17.3 / 6.7 / 7.3 / 7.0 / 11.3.
+The 2026-11-16 numbers (35-37 projects) came from the export leak and must not be used. Tuning will not fix this: add
+signal first (section 3).
 
+- [x] TabPFN rerun on Colab with the new `tlv_training_rows.csv` (2026-11-23). The old result is kept as `results_tabpfn_LEAKED_2026-11-16.csv`
+- [x] Data-check doc updated (2026-11-23), old sections kept as the record
+- [ ] Republish the online map (the local one is rebuilt)
 - [ ] Tune with scikit-learn `GridSearchCV` for HistGradientBoosting, XGBoost and LightGBM
 - [ ] **Do not use the default `cv`**: it shuffles rows across years and leaks the future. Pass the time windows
       as `cv` (a list of (train_idx, test_idx): train on all snapshots before T, validate on T), and keep the last

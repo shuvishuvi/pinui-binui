@@ -6,6 +6,7 @@ data/tlv/export/*.csv             same tables as CSV (UTF-8 with BOM so Excel sh
 from pathlib import Path
 import pandas as pd
 import geopandas as gpd
+import benchmark
 import model as m
 
 OUT = m.D / "export"
@@ -28,11 +29,12 @@ COLUMNS = [  # name, group, meaning, unit, source, depends on snapshot year
     ("est_units", "building", "Estimated apartments: footprint x floors / 85", "units", "computed", "no"),
     ("pillars", "building", "Built on pillars / open ground floor (empty = unknown in city data)", "0/1", "TLV GIS buildings", "no"),
     ("asbestos", "building", "Asbestos risk code", "code", "TLV GIS buildings", "no"),
-    ("parcel_m2", "plot", "Registered plot area", "m2", "TLV GIS parcels", "no"),
-    ("parcel_far", "plot", "Built floor area on the plot / plot area (all structures)", "ratio", "computed", "no"),
-    ("n_bldg_parcel", "plot", "Structures on the same plot", "count", "computed", "no"),
-    ("preserved", "zoning", "Building or site listed for preservation", "0/1", "TLV GIS preservation", "no"),
-    ("landuse", "zoning", "Land-use class of the lot (e.g. מגורים ב)", "", "TLV GIS land-use lots", "no"),
+    ("parcel_m2", "plot", "Registered plot area (plots created after T are replaced by the nearest older plot, same for the next two)", "m2", "TLV GIS parcels", "yes"),
+    ("parcel_far", "plot", "Built floor area on the plot / plot area (all structures)", "ratio", "computed", "yes"),
+    ("n_bldg_parcel", "plot", "Structures on the same plot", "count", "computed", "yes"),
+    ("preserved", "zoning", "Building or site listed for preservation by a plan in effect by T", "0/1", "TLV GIS preservation + plan dates", "yes"),
+    ("landuse_year, parcel_year, preserved_year", "dates", "Buildings sheet only: year the zoning / plot / preservation listing took effect. Used to hide later facts, never a feature", "year", "TLV GIS", "no"),
+    ("landuse", "zoning", "Land-use class of the lot as of T (rare classes = other; zoning set later is replaced by the nearest lot's). In the buildings sheet: today's", "", "TLV GIS land-use lots + plan dates", "yes"),
     ("share_70plus", "place", "Share of residents aged 70+ in the statistical area (2022)", "share", "TLV GIS statistical areas", "no"),
     ("pop_per_dunam", "place", "Residents per dunam in the statistical area (2022)", "people/dunam", "TLV GIS statistical areas", "no"),
     ("arnona_zone", "place", "Residential property-tax zone (1-5)", "code", "TLV GIS arnona", "no"),
@@ -53,23 +55,38 @@ README = [
 ]
 
 
+def check(got, want, what):
+    """The exported features must be exactly what the model sees at each T
+    (a re-join of undated land use leaked here until 2026-11-23)."""
+    k = ["oid_mivne", "T"]
+    got, want = (d.sort_values(k).reset_index(drop=True)[k + m.FEATS] for d in (got, want))
+    try:
+        pd.testing.assert_frame_equal(pd.DataFrame(got), pd.DataFrame(want), check_dtype=False, atol=1e-3, rtol=1e-3)
+    except AssertionError as e:
+        raise SystemExit(f"{what} differs from the model's features: {str(e).splitlines()[0]}")
+
+
 def main():
+    assert benchmark.FEATS == m.FEATS, "benchmark.FEATS and model.FEATS differ"
     P = m.setup()
     b = gpd.read_file(m.D / "buildings.gpkg")
-    text = b.set_index("oid_mivne")[m.CATS]  # model.setup turns these into codes; export the words
     p = b.geometry.representative_point().to_crs(4326)
     b["lat"], b["lon"] = p.y.round(6), p.x.round(6)
     loc = b.set_index("oid_mivne")[["lat", "lon"]]
 
     def tidy(df):
-        df = df.drop(columns=m.CATS, errors="ignore").join(text, on="oid_mivne").join(loc, on="oid_mivne")
+        # words for the codes the model saw at T, never today's value from buildings.gpkg
+        df = df.assign(**{c: df[c].map(P["names"][c]) for c in m.CATS}).join(loc, on="oid_mivne")
         first = ["oid_mivne", "lat", "lon", "ms_gush_vechelka", "T", "y", "event_year", "event_kind", "event_id"]
         cols = first + (["score"] if "score" in df else []) + m.FEATS
         return pd.DataFrame(df[[c for c in cols if c in df]]).round(4)
 
     snaps = pd.concat([m.snapshot(T, P) for T in m.SNAPS])
     train = tidy(snaps)
+    codes = {c: {v: k for k, v in P["names"][c].items()} for c in m.CATS}
+    check(train.assign(**{c: train[c].map(codes[c]) for c in m.CATS}), snaps, "training_rows")
     fc = gpd.read_file(m.D / "forecast_2026.gpkg", ignore_geometry=True)
+    check(fc, m.snapshot(int(fc["T"].iloc[0]), P), "forecast_2026.gpkg (rerun model.py forecast)")
     fc = fc.merge(b[["oid_mivne", "ms_gush_vechelka"]], on="oid_mivne", how="left")
     fc = tidy(fc).sort_values("score", ascending=False)
     # buildings the model ever sees (residential at some snapshot T, or in the forecast); setup no longer filters

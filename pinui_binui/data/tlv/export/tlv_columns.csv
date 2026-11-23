@@ -15,11 +15,12 @@ footprint_m2,building,Building ground area,m2,computed from outline,no
 est_units,building,Estimated apartments: footprint x floors / 85,units,computed,no
 pillars,building,Built on pillars / open ground floor (empty = unknown in city data),0/1,TLV GIS buildings,no
 asbestos,building,Asbestos risk code,code,TLV GIS buildings,no
-parcel_m2,plot,Registered plot area,m2,TLV GIS parcels,no
-parcel_far,plot,Built floor area on the plot / plot area (all structures),ratio,computed,no
-n_bldg_parcel,plot,Structures on the same plot,count,computed,no
-preserved,zoning,Building or site listed for preservation,0/1,TLV GIS preservation,no
-landuse,zoning,Land-use class of the lot (e.g. מגורים ב),,TLV GIS land-use lots,no
+parcel_m2,plot,"Registered plot area (plots created after T are replaced by the nearest older plot, same for the next two)",m2,TLV GIS parcels,yes
+parcel_far,plot,Built floor area on the plot / plot area (all structures),ratio,computed,yes
+n_bldg_parcel,plot,Structures on the same plot,count,computed,yes
+preserved,zoning,Building or site listed for preservation by a plan in effect by T,0/1,TLV GIS preservation + plan dates,yes
+"landuse_year, parcel_year, preserved_year",dates,"Buildings sheet only: year the zoning / plot / preservation listing took effect. Used to hide later facts, never a feature",year,TLV GIS,no
+landuse,zoning,Land-use class of the lot as of T (rare classes = other; zoning set later is replaced by the nearest lot's). In the buildings sheet: today's,,TLV GIS land-use lots + plan dates,yes
 share_70plus,place,Share of residents aged 70+ in the statistical area (2022),share,TLV GIS statistical areas,no
 pop_per_dunam,place,Residents per dunam in the statistical area (2022),people/dunam,TLV GIS statistical areas,no
 arnona_zone,place,Residential property-tax zone (1-5),code,TLV GIS arnona,no

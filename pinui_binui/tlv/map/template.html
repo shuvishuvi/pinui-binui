@@ -94,7 +94,7 @@ select:focus-visible, input:focus-visible { outline: 2px solid var(--future); ou
     </div>
     <div class="seg" role="radiogroup" aria-label="View">
       <input type="radio" name="mode" id="m-fc" value="forecast" checked><label for="m-fc">Forecast 2027–29</label>
-      <input type="radio" name="mode" id="m-bt" value="backtest"><label for="m-bt">Backtest 2024–26</label>
+      <input type="radio" name="mode" id="m-bt" value="backtest"><label for="m-bt">Backtest 2023–25</label>
     </div>
     <div class="stats" id="stats"></div>
     <div>
@@ -107,14 +107,14 @@ select:focus-visible, input:focus-visible { outline: 2px solid var(--future); ou
       <div><span class="sw" style="background:var(--s3)"></span>Top 1% in Tel Aviv</div>
       <div><span class="sw" style="background:var(--s2)"></span>Top 1–5%</div>
       <div><span class="sw" style="background:var(--s1)"></span>Top 5–10%</div>
-      <div id="lg-ans"><span class="sw" style="border:2px solid var(--future);background:transparent"></span>Entered renewal 2024–2026 (the answer)</div>
+      <div id="lg-ans"><span class="sw" style="border:2px solid var(--future);background:transparent"></span>Entered renewal 2023–2025 (the answer)</div>
       <div><span class="sw" style="background:var(--past)"></span><span id="lg-past">Already in renewal</span></div>
       <div><span class="sq" style="background:var(--past);opacity:.45"></span>Declared Pinui Binui complex</div>
       <div><span class="sw" style="background:var(--ctx)"></span>Other buildings</div>
     </div>
-    <div class="row" id="ansrow"><input type="checkbox" id="answers" checked><label for="answers">Show 2024–2026 answers</label></div>
+    <div class="row" id="ansrow"><input type="checkbox" id="answers" checked><label for="answers">Show 2023–2025 answers</label></div>
     <div id="detail"><div class="lbl">Building</div><p class="lede" style="margin:0">Click a building on the map to see why it ranks where it does.</p></div>
-    <p class="foot">Data: Tel Aviv-Yafo municipality GIS (buildings, land use, permits, rail), Ministry of Construction and Housing (declared complexes), Planning Administration (plans), Tax Authority deals via odata.org.il. University project. Colors are rankings, not probabilities.</p>
+    <p class="foot">Data: Tel Aviv-Yafo municipality GIS (buildings, land use, preservation, rail), Ministry of Construction and Housing (declared complexes), Planning Administration (plans), Tax Authority deals via odata.org.il. University project. Colors are rankings, not probabilities.</p>
   </aside>
   <div id="map"><canvas id="dots"></canvas></div>
 </div>
@@ -189,14 +189,14 @@ function showDetail(d) {
     <dt>Residents 70+</dt><dd>${fmt(d[9], "%")}</dd>
     <dt>To nearest rail line</dt><dd>${fmt(d[10], " m")}</dd>
     <dt>Area price trend</dt><dd>${trend}</dd></dl>
-    ${BT() ? `<span class="pill ${d[3] ? "yes" : "no"}">${d[3] ? "Entered renewal 2024–2026" : "Did not enter renewal by 2026"}</span>`
+    ${BT() ? `<span class="pill ${d[3] ? "yes" : "no"}">${d[3] ? "Entered renewal 2023–2025" : "Did not enter renewal by 2025"}</span>`
            : `<span class="pill no">Not in renewal yet · forecast for 2027–2029</span>`}`;
 }
 
 function setStats() {
   const s = DATA.stats[mode];
   document.getElementById("stats").innerHTML = BT()
-    ? `<div class="stat"><b>${s.found5} / ${s.events}</b><span>2024–26 renewal projects with a building in the top 5%</span></div>` +
+    ? `<div class="stat"><b>${s.found5} / ${s.events}</b><span>2023–25 renewal projects with a building in the top 5%</span></div>` +
       `<div class="stat"><b>${s.hits100} / 100</b><span>top-ranked buildings that entered renewal</span></div>`
     : `<div class="stat"><b>${Math.round(s.n * 0.05).toLocaleString("en-US")}</b><span>buildings in the top 5%</span></div>` +
       `<div class="stat"><b>${s.n.toLocaleString("en-US")}</b><span>buildings not in renewal, scored</span></div>`;
@@ -211,7 +211,7 @@ function setMode(m) {
   mode = m;
   document.getElementById("lede").textContent = BT()
     ? `Test of the method: the model saw only data up to ${DATA.btYear}. Teal rings mark buildings that actually entered renewal in ${DATA.btYear + 1}–${DATA.btYear + 3} (a redevelopment plan or a Pinui Binui declaration).`
-    : `Buildings not yet in any renewal process, ranked by how much they resemble buildings that entered one. Trained on every outcome known up to ${DATA.fcYear}.`;
+    : `Buildings not yet in any renewal process, ranked by how much they resemble buildings that entered one. Trained on outcomes up to 2025.`;
   document.getElementById("lg-ans").hidden = !BT();
   document.getElementById("ansrow").hidden = !BT();
   document.getElementById("lg-past").textContent = BT() ? `Already in renewal by ${DATA.btYear}` : `Already in renewal (up to ${DATA.fcYear})`;
