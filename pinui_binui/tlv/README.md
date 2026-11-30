@@ -36,6 +36,8 @@ Rerun on 2026-11-23 after the leak fixes below (`python tlv/model.py eval`).
 - **Confidence ranges** (2026-11-30, 1,000 bootstrap draws of projects and buildings, `data/tlv/benchmark/ci.csv`): every model
   beats random on AUC and AP (the 95% range of the difference stays above 0), but no model clearly beats random on projects
   found in the top 5% or 10% or on the top 100: those differences could be luck (LightGBM top 5%: 26, range 18-34; random 22).
+- **Train vs test** (2026-11-30, `tlv/train_vs_test.py`): the models memorize the training years. AUC 0.99-1.00 and recall at the
+  top 5% of 98-100% on train, against AUC 0.50-0.80 and recall 5-26% on the next snapshot (lift 1.0-5.1x).
 - **Tuning did not help** (2026-11-23, `tlv/tune.py`, GridSearchCV on time windows, 48 settings per model: depth, learning rate, trees).
   Average precision in the search rose from about 0.02 to 0.05, but on the untouched 2022 window it fell for all three models
   (HistGradientBoosting 0.0285 to 0.0262, XGBoost 0.0301 to 0.0270, LightGBM 0.0294 to 0.0266; projects @5% 7.0 to 5.0, 9.0 to 6.3,

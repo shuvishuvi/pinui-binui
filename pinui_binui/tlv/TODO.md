@@ -100,6 +100,9 @@ fix the model; new honest signal is needed (section 3).
 - [ ] TabPFN ranges: rerun on Colab (it now also writes `scores_tabpfn.csv`), copy it to `data/tlv/benchmark/`, then `--ci-only`
 - [ ] Permutation test against random (shuffle scores), as a second check on the same question
 
+- [x] Train vs test (2026-11-30, `tlv/train_vs_test.py`): strong overfitting, train AUC about 1.0 vs test 0.50-0.80
+- [ ] Try models that cannot memorize: logistic regression, or trees with large leaves and few splits, judged on the test windows
+
 ## 5. Hyperparameter tuning (next session)
 
 Benchmark on leak-free data (2026-11-23, `tlv/benchmark.py`, untuned, depth 4 / lr 0.05 / 300 trees), totals of 76 projects:
