@@ -101,7 +101,8 @@ fix the model; new honest signal is needed (section 3).
 - [ ] Permutation test against random (shuffle scores), as a second check on the same question
 
 - [x] Train vs test (2026-11-30, `tlv/train_vs_test.py`): strong overfitting, train AUC about 1.0 vs test 0.50-0.80
-- [ ] Try models that cannot memorize: logistic regression, or trees with large leaves and few splits, judged on the test windows
+- [x] Tree size (2026-11-30): depth 1-8 x 25-1,000 trees, test AUC 0.61-0.68 everywhere, even single-split trees. Size is not the limit
+- [ ] Logistic regression as an interpretable baseline (expect about the same test AUC; useful for the report)
 
 ## 5. Hyperparameter tuning (next session)
 
