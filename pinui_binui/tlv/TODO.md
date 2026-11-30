@@ -94,6 +94,12 @@ fix the model; new honest signal is needed (section 3).
       high, misses 13 entirely). Try plot/project-level scoring or count each project once in top-N
 - [ ] README: drop the stale "before the pillars fix" note (rerun on 2026-11-09 matches the table exactly)
 
+## 4b. Uncertainty
+
+- [x] Bootstrap 95% ranges in `benchmark.py` (2026-11-30): AUC and AP beat random for every model; project counts and top 100 do not
+- [ ] TabPFN ranges: rerun on Colab (it now also writes `scores_tabpfn.csv`), copy it to `data/tlv/benchmark/`, then `--ci-only`
+- [ ] Permutation test against random (shuffle scores), as a second check on the same question
+
 ## 5. Hyperparameter tuning (next session)
 
 Benchmark on leak-free data (2026-11-23, `tlv/benchmark.py`, untuned, depth 4 / lr 0.05 / 300 trees), totals of 76 projects:
