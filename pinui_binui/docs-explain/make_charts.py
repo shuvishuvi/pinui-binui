@@ -106,18 +106,18 @@ a2.set_title("Share of rows with y=1, by snapshot year", loc="left")
 a2.set_ylabel("% positive")
 save(fig, "04_target_over_time.png")
 
-# 5. Height vs floors: the two error zones (<2 m or >6 m per floor)
+# 5. Height vs floors: the two error zones, same rule as setup() in tlv/model.py
 d = b.dropna(subset=["floors", "height"])
-bad = (d.height / d.floors < 2) | (d.height / d.floors > 6)
+bad = (d.height < 2.5 * d.floors) | (d.height > 4 * d.floors + 12)
 fig, ax = plt.subplots(figsize=(7, 5))
 ax.scatter(d.floors[~bad], d.height[~bad], s=6, color=BLUE, alpha=0.3, label=f"plausible ({(~bad).sum():,})")
 ax.scatter(d.floors[bad], d.height[bad], s=8, color=ORANGE, alpha=0.6, label=f"implausible ({bad.sum():,})")
 x = np.array([1, d.floors.max()])
-for k in (2, 6):
-    ax.plot(x, k * x, color=MUTED, ls="--", lw=1)
-    ax.text(x[1], k * x[1], f" {k} m/floor", color=MUTED, va="center")
+for k, c, name in ((2.5, 0, "2.5 m/floor"), (4, 12, "4 m/floor + 12 m")):
+    ax.plot(x, k * x + c, color=MUTED, ls="--", lw=1)
+    ax.text(x[1], k * x[1] + c, f" {name}", color=MUTED, va="center")
 ax.set_xlabel("floors"); ax.set_ylabel("height (m)")
-ax.set_title("Height vs floors: orange points have under 2 m or over 6 m per floor", loc="left")
+ax.set_title("Height vs floors: orange points are too low or too high for their floor count", loc="left")
 ax.legend(frameon=False)
 save(fig, "05_height_vs_floors.png")
 

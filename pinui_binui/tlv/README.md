@@ -46,8 +46,8 @@ Rerun on 2026-12-08 after the height check fix below (`python tlv/model.py eval`
   (HistGradientBoosting 0.0285 to 0.0262, XGBoost 0.0301 to 0.0270, LightGBM 0.0294 to 0.0266; projects @5% 7.0 to 5.0, 9.0 to 6.3,
   8.7 to 6.7). The defaults stay.
 - **Height check** (2026-12-08): `height` is the 2019 survey from ground to the top, and `floors` leaves out the ground or
-  pillar floor (median height = 3.6 m + 3.45 m per floor). The old check (2-6 m per floor) blanked 3,246 heights, 88 of them
-  buildings that entered renewal, mostly normal 2-floor buildings. Now a height is blanked only below 2.5 m per floor (legal
+  pillar floor (median height = 3.6 m + 3.45 m per floor). The old check (2-6 m per floor) blanked 3,246 heights, mostly of
+  normal 2-floor buildings, 118 of them buildings that entered renewal. Now a height is blanked only below 2.5 m per floor (legal
   minimum room height; 613: buildings from 2020+ measured before they were finished, a 2019 survey of a lower part, wrong
   floor counts) or above 4 m per floor + 12 m (377; tall lobby or shop floor plus a roof floor).
   That is 990 heights in the whole city, 664 of them among the 18,266 residential buildings in the exported dataset. Results moved within the noise.
