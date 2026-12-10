@@ -43,8 +43,10 @@ def setup():
     b = b[~b.undated_complex.astype(bool)]
     b = b[~(b.floors > 20)]  # towers: never Pinui Binui candidates (0 positives)
     # impossible values -> missing (the model handles NaN): height off by floor count, built area/plot from a wrong plot match
-    hpf = b.height / b.floors
-    b.loc[(hpf < 2) | (hpf > 6), "height"] = np.nan
+    # height = ground to top (2019 survey), floors leaves out the ground/pillar floor: fit is 3.6 m + 3.45 m x floors.
+    # Too low: under the 2.50 m legal room height (new buildings measured before completion, wrong floor counts).
+    # Too high: more than 4 m floors + 12 m for a tall lobby/shop floor and a roof floor (slope or survey errors).
+    b.loc[(b.height < 2.5 * b.floors) | (b.height > 4 * b.floors + 12), "height"] = np.nan
     b.loc[b.parcel_far > 15, "parcel_far"] = np.nan
     b.loc[b.footprint_m2 > b.parcel_m2, ["parcel_m2", "parcel_far"]] = np.nan  # building bigger than its plot: wrong match (323)
     # Pinui Binui is about housing: plans on public/commercial lots are other redevelopment (32% of plan events).

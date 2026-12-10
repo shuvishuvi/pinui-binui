@@ -18,24 +18,25 @@ public or commercial lots, which is other redevelopment, not Pinui Binui.
 
 Each snapshot year *T* sees only data from before *T*. The target is entering renewal in *T+1 … T+3*.
 A renewal project (complex or plan) counts as **found** if one of its buildings is in the city's top 5%.
-Rerun on 2026-11-23 after the leak fixes below (`python tlv/model.py eval`).
+Rerun on 2026-12-08 after the height check fix below (`python tlv/model.py eval`).
 
 | Test window | Projects | Random | Simple rule | v1-style features | No land use | **Tel Aviv model** | Top-100 hits (v1-style / model) |
 |---|---|---|---|---|---|---|---|
-| 2016 → 2017–19 | 24 | 3 | 5 | 5 | 5 | **4** | 0 / 1 |
-| 2019 → 2020–22 | 29 | 8 | 3 | 7 | 10 | **12** | 5 / 5 |
-| 2022 → 2023–25 | 23 | 8 | 2 | 7 | 10 | **9** | 22 / 2 |
-| **Total** | **76** | **19** | **10** | **19** | **25** | **25 (33%)** | **27 / 8** |
+| 2016 → 2017–19 | 24 | 3 | 5 | 5 | 5 | **4** | 0 / 0 |
+| 2019 → 2020–22 | 29 | 8 | 3 | 7 | 12 | **11** | 5 / 4 |
+| 2022 → 2023–25 | 23 | 8 | 2 | 7 | 8 | **10** | 22 / 2 |
+| **Total** | **76** | **19** | **10** | **19** | **25** | **25 (33%)** | **27 / 6** |
 
-- AUC 0.50 / 0.79 / 0.67. At the top 10% the model finds 38 of 76 projects (no land use 41, v1-style 32, random 28).
+- AUC 0.51 / 0.79 / 0.66. At the top 10% the model finds 39 of 76 projects (no land use 39, v1-style 32, random 28).
 - **Honest reading:** the model ranks the city better than chance (AUC) but finds only a few more projects than
   random, and in the top 100 the 8 v1-style features do better. The 2016 window is no better than random.
-- Benchmark (`tlv/benchmark.py`, 3 seeds, 76 projects): found in the top 5% random 20.3, v1-style 21.3, HistGradientBoosting 22.7,
-  XGBoost 23.7, LightGBM 25.3, TabPFN 22.7; top-100 hits 5.7 / 17.3 / 6.7 / 7.3 / 7.0 / 11.3; mean AUC 0.51 / 0.61 / 0.65 / 0.66 / 0.65 / 0.61.
+- Benchmark (`tlv/benchmark.py`, 3 seeds, 76 projects): found in the top 5% random 20.3, v1-style 21.3, HistGradientBoosting 24.7,
+  XGBoost 25.7, LightGBM 25.7, TabPFN 22.7; top-100 hits 5.7 / 17.3 / 7.3 / 7.7 / 10.0 / 11.3; mean AUC 0.51 / 0.61 / 0.65 / 0.65 / 0.66 / 0.61
+  (2026-12-08; TabPFN is from before the height fix, not rerun).
   The simple rule has the best mean AUC (0.71) but finds the fewest projects. TabPFN trains on a 10k-row sample (Colab).
 - **Confidence ranges** (2026-11-30, 1,000 bootstrap draws of projects and buildings, `data/tlv/benchmark/ci.csv`): every model
   beats random on AUC and AP (the 95% range of the difference stays above 0), but no model clearly beats random on projects
-  found in the top 5% or 10% or on the top 100: those differences could be luck (LightGBM top 5%: 26, range 18-34; random 22).
+  found in the top 5% or 10% or on the top 100: those differences could be luck (LightGBM top 5%: 25, range 17-33; random 22; rerun 2026-12-08).
 - **Train vs test** (2026-11-30, `tlv/train_vs_test.py`): the models memorize the training years. AUC 0.99-1.00 and recall at the
   top 5% of 98-100% on train, against AUC 0.50-0.80 and recall 5-26% on the next snapshot (lift 1.0-5.1x).
   Tree size (`train_vs_test.py sizes`, LightGBM depth 1-8, 25-1,000 trees): train AUC goes from 0.86 to 1.00, test stays at
@@ -44,6 +45,12 @@ Rerun on 2026-11-23 after the leak fixes below (`python tlv/model.py eval`).
   Average precision in the search rose from about 0.02 to 0.05, but on the untouched 2022 window it fell for all three models
   (HistGradientBoosting 0.0285 to 0.0262, XGBoost 0.0301 to 0.0270, LightGBM 0.0294 to 0.0266; projects @5% 7.0 to 5.0, 9.0 to 6.3,
   8.7 to 6.7). The defaults stay.
+- **Height check** (2026-12-08): `height` is the 2019 survey from ground to the top, and `floors` leaves out the ground or
+  pillar floor (median height = 3.6 m + 3.45 m per floor). The old check (2-6 m per floor) blanked 3,246 heights, 88 of them
+  buildings that entered renewal, mostly normal 2-floor buildings. Now a height is blanked only below 2.5 m per floor (legal
+  minimum room height; 613: buildings from 2020+ measured before they were finished, a 2019 survey of a lower part, wrong
+  floor counts) or above 4 m per floor + 12 m (377; tall lobby or shop floor plus a roof floor).
+  That is 990 heights in the whole city, 664 of them among the 18,266 residential buildings in the exported dataset. Results moved within the noise.
 - **Facts are dated**, because renewal plans change them:
   - *Land use* (2026-11-09): zoning set by a plan that took effect after *T* is replaced by the nearest building's
     zoning that existed at *T*. Which buildings count as residential uses the same rule (2026-11-16).
