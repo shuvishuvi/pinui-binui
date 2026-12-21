@@ -45,6 +45,10 @@ Rerun on 2026-12-08 after the height check fix below (`python tlv/model.py eval`
   Average precision in the search rose from about 0.02 to 0.05, but on the untouched 2022 window it fell for all three models
   (HistGradientBoosting 0.0285 to 0.0262, XGBoost 0.0301 to 0.0270, LightGBM 0.0294 to 0.0266; projects @5% 7.0 to 5.0, 9.0 to 6.3,
   8.7 to 6.7). The defaults stay.
+- **MiniRocket did not help** (2026-12-21, `tlv/rocket.py`, yearly setup, test years 2013-2024, 89 projects, 1 seed):
+  each row gets the last 10 years of the 5 features that change by year as a time series. MiniRocket alone: AUC 0.51,
+  16 projects in the top 5% (random 25). MiniRocket features + static features in LightGBM: AUC 0.68 (LightGBM 0.65)
+  but 21 projects in the top 5% against LightGBM 30 and XGBoost 31. Results in `data/tlv/yearly/rocket/`.
 - **Height check** (2026-12-08): `height` is the 2019 survey from ground to the top, and `floors` leaves out the ground or
   pillar floor (median height = 3.6 m + 3.45 m per floor). The old check (2-6 m per floor) blanked 3,246 heights, mostly of
   normal 2-floor buildings, 118 of them buildings that entered renewal. Now a height is blanked only below 2.5 m per floor (legal
