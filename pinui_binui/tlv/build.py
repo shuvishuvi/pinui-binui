@@ -89,8 +89,19 @@ def main():
     c = gpd.read_file(next((RAW / "declared_projects").rglob("*.shp"))).to_crs(CRS)
     meta = pd.read_csv(RAW / "complexes.csv")
     meta["decl_year"] = pd.to_datetime(meta.TaarichHachraza, errors="coerce", dayfirst=True).dt.year
-    c = c.merge(meta[["MisparMitham", "decl_year"]], left_on="MisparProj", right_on="MisparMitham", how="left")
-    jd = gpd.sjoin(pt, c[["MisparProj", "decl_year", "geometry"]], predicate="within")
+    c = c.merge(meta[["MisparMitham", "decl_year", "YachadKayam"]], left_on="MisparProj", right_on="MisparMitham", how="left")
+    jd = gpd.sjoin(pt.join(b.set_index("oid_mivne").est_units, on="oid_mivne"), c[["MisparProj", "decl_year", "geometry"]], predicate="within")
+    # check each complex against the registry: polygon size, buildings matched, their est. apartments vs existing units
+    chk = c.drop_duplicates("MisparProj").set_index("MisparProj").assign(dunam=lambda x: x.area / 1000)[["dunam", "decl_year", "YachadKayam"]]
+    chk = chk.join(jd.groupby("MisparProj").agg(buildings=("oid_mivne", "size"), est_units=("est_units", "sum")), how="inner")
+    print("declared complexes in Tel Aviv:\n", chk.sort_values("dunam", ascending=False).round(1).to_string())
+    # a complex as big as a neighbourhood plan is a street/area outline, not one project (8003493 = plan תא/4474,
+    # all of Arlozorov: 201 dunam, 154 buildings, ~1,800 est. apartments vs 57 in the registry). Its buildings are under
+    # an approved plan, so neither positive nor negative: flagged and left out like undated complexes
+    big = chk.index[chk.dunam >= PLAN_MAX_DUNAM]
+    print("oversized complexes (>= PLAN_MAX_DUNAM):", list(big))
+    oversized = set(jd.loc[jd.MisparProj.isin(big), "oid_mivne"])
+    jd = jd[~jd.MisparProj.isin(big)]
     undated = set(jd.loc[jd.decl_year.isna(), "oid_mivne"])
     jd = jd.dropna(subset=["decl_year"]).sort_values("decl_year").drop_duplicates("oid_mivne")
     ev_decl = jd.set_index("oid_mivne")[["decl_year", "MisparProj"]].rename(columns={"decl_year": "yr", "MisparProj": "eid"})
@@ -109,15 +120,17 @@ def main():
     ev = ev[~ev.index.duplicated()]  # first event per building
     b = b.join(ev.rename(columns={"yr": "event_year", "eid": "event_id", "kind": "event_kind"}), on="oid_mivne")
     b["undated_complex"] = b.oid_mivne.isin(undated) & b.event_year.isna()
+    b["oversized_complex"] = b.oid_mivne.isin(oversized) & b.event_year.isna()  # another event covers it -> that one counts
 
     keep = ["oid_mivne", "year", "floors", "height", "footprint_m2", "gross_m2", "est_units", "pillars", "asbestos",
             "ms_gush_vechelka", "parcel_m2", "parcel_far", "n_bldg_parcel", "parcel_year", "landuse", "landuse_year", "preserved", "preserved_year",
             "ms_ezor", "share_70plus", "pop_per_dunam", "arnona_zone", "dist_red", "dist_purple", "dist_green",
-            "dist_metro", "event_year", "event_id", "event_kind", "undated_complex", "geometry"]
+            "dist_metro", "event_year", "event_id", "event_kind", "undated_complex", "oversized_complex", "geometry"]
     b = gpd.GeoDataFrame(b[keep], geometry="geometry", crs=CRS)
     b.to_file(OUT / "buildings.gpkg", driver="GPKG")
     print(f"{len(b)} buildings | events: {b.event_year.notna().sum()} "
-          f"({b.event_kind.value_counts().to_dict()}) | undated complex: {b.undated_complex.sum()}")
+          f"({b.event_kind.value_counts().to_dict()}) | undated complex: {b.undated_complex.sum()} "
+          f"| oversized complex: {b.oversized_complex.sum()}")
     print("coverage:", b[["year", "floors", "height", "landuse", "arnona_zone", "share_70plus", "parcel_m2"]]
           .notna().mean().round(2).to_dict())
 

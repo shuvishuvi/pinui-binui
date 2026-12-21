@@ -40,7 +40,7 @@ V1_LIKE = ["year", "floors", "footprint_m2", "parcel_m2", "parcel_far", "rel_pri
 
 def setup():
     b = gpd.read_file(D / "buildings.gpkg")
-    b = b[~b.undated_complex.astype(bool)]
+    b = b[~b.undated_complex.astype(bool) & ~b.oversized_complex.astype(bool)]
     b = b[~(b.floors > 20)]  # towers: never Pinui Binui candidates (0 positives)
     # impossible values -> missing (the model handles NaN): height off by floor count, built area/plot from a wrong plot match
     # height = ground to top (2019 survey), floors leaves out the ground/pillar floor: fit is 3.6 m + 3.45 m x floors.

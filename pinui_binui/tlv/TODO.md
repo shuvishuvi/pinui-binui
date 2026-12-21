@@ -31,6 +31,11 @@ the same as the v1-style features (25/80). Headline results are not trustworthy 
 - [x] Plots (2026-11-23): `parcel_m2`, `parcel_far`, `n_bldg_parcel` of plots created after T -> nearest older plot (39 positives)
 - [x] `preserved` (2026-11-23): listings by plans after T no longer count (23 of 39 preserved positives were such listings)
 - [x] Forecast (2026-11-23): `forecast_2026.gpkg` predated the cleaning (raw counts, `zone_name`). Rerun; the export now checks it
+- [x] Oversized complex (2026-12-21): complex 8003493 (Arlozorov) is the polygon of the whole street plan תא/4474 (201 dunam,
+      154 buildings, ~1,800 est. apartments vs 57 in the registry; 141 of 319 positives in 2022). Complexes of PLAN_MAX_DUNAM or more
+      are now flagged `oversized_complex` and left out like undated ones (only 8003493). 2022 window: LightGBM AUC 0.65 -> 0.77
+- [ ] Known limitation: `est_units` (gross m2 / 85) overstates apartments for large or mixed-use buildings: complexes 4018, 31146,
+      4017, 4209, 4310, 38015 are 3.9-5.7x their registry count, and 30792 / 31213 have 0 in the registry. Check before using est_units against YachadKayam
 - [ ] Survivorship: buildings demolished or rebuilt since T are missing from older snapshots (2016 is no better than random)
 - [ ] Nearby-event features still count only events on lots residential today; try all events before T
 - [x] Check `zone_name`: plan 9086 took effect 22 Apr 2020, so it leaked into earlier snapshots. Dropped (2026-11-16)
