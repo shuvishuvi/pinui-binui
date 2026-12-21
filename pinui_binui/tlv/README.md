@@ -127,7 +127,8 @@ python tlv/benchmark.py xgboost lightgbm   # from the exported CSV, + 95% ranges
 python tlv/tune.py             # GridSearchCV on time windows, about 8 minutes
 python tlv/yearly.py           # yearly rows, backtest 2013-2024 -> data/tlv/yearly/
 python tlv/rocket.py --seeds 1 # MiniRocket on the yearly rows (needs aeon) -> data/tlv/yearly/rocket/
-python tlv/map_export.py       # tlv/map/tlv_map.html
+python tlv/map_export.py       # tlv/map/tlv_map.html (technical map, with the backtest)
+python tlv/public_export.py    # tlv/map/tel_aviv.html (public map: address search, Hebrew/English; needs fetch.py layers 527, 503, 511, 387)
 ```
 
 ## Ethics
