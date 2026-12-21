@@ -1,5 +1,6 @@
 <meta charset="utf-8">
 <title>Tel Aviv Renewal Radar</title>
+<meta name="claude:search" content="Interactive street map of Tel Aviv-Yafo with Hebrew street names, showing buildings ranked by how likely they are to enter urban renewal (Pinui Binui). Search for a street, move the ranking slider, switch between a forecast and a backtest, and click a building to see its details. A side panel of controls sits beside a full-height map with coloured dots.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -9,18 +10,18 @@
   --bg: #f2f4f6; --panel: #ffffff; --ink: #17202a; --muted: #5b6875; --line: #d6dde4;
   --map: #e6eaee; --ctx: #b9c3cc;
   --s1: #f3c98b; --s2: #e8893a; --s3: #c2410c;
-  --past: #8995a1; --future: #0f766e;
+  --past: #8995a1; --future: #0f766e; --road: #ffffff; --road2: #fde7b0; --lab: #3d4954;
   --display: "Rubik", "Segoe UI", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0f1419; --panel: #161d24; --ink: #e5eaef; --muted: #93a1ae; --line: #27323d;
   --map: #0b1015; --ctx: #33404c; --s1: #b9824a; --s2: #f08a3c; --s3: #ff6a2b;
-  --past: #6c7884; --future: #2dd4bf; color-scheme: dark } }
+  --past: #6c7884; --future: #2dd4bf; --road: #222c36; --road2: #3a3426; --lab: #aab6c1; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #0f1419; --panel: #161d24; --ink: #e5eaef; --muted: #93a1ae; --line: #27323d;
   --map: #0b1015; --ctx: #33404c; --s1: #b9824a; --s2: #f08a3c; --s3: #ff6a2b;
-  --past: #6c7884; --future: #2dd4bf; color-scheme: dark }
+  --past: #6c7884; --future: #2dd4bf; --road: #222c36; --road2: #3a3426; --lab: #aab6c1; color-scheme: dark }
 html, body { height: 100%; }
 [hidden] { display: none !important; }
 aside > * { flex-shrink: 0; }
@@ -33,7 +34,8 @@ aside { background: var(--panel); border-right: 1px solid var(--line); overflow-
 h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
 .lede { color: var(--muted); margin: 4px 0 0; }
 .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 6px; }
-select, input[type=range] { width: 100%; }
+select, input[type=range], #street { width: 100%; }
+#street { font: inherit; font-size: 16px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
 select { font: inherit; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
 select:focus-visible, input:focus-visible { outline: 2px solid var(--future); outline-offset: 2px; }
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -98,6 +100,11 @@ select:focus-visible, input:focus-visible { outline: 2px solid var(--future); ou
     </div>
     <div class="stats" id="stats"></div>
     <div>
+      <label class="lbl" for="street" style="display:block">Find a street</label>
+      <input id="street" list="streets" dir="auto" placeholder="e.g. דיזנגוף" autocomplete="off">
+      <datalist id="streets"></datalist>
+    </div>
+    <div>
       <div class="lbl">Show buildings ranked in Tel Aviv's</div>
       <input id="thr" type="range" min="90" max="99" step="1" value="95" aria-describedby="thrv">
       <div class="row"><span>top</span><span class="thr" id="thrv">5%</span></div>
@@ -125,7 +132,7 @@ const DATA = /*DATA*/null;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const map = L.map("map", { zoomAnimation: false, attributionControl: true, minZoom: 11, maxZoom: 18 })
   .setView([32.075, 34.79], 13);
-map.attributionControl.setPrefix(false).addAttribution("Tel Aviv-Yafo GIS");
+map.attributionControl.setPrefix(false).addAttribution("Streets & buildings: Tel Aviv-Yafo GIS");
 
 let cx, mode = "forecast";
 const BT = () => mode === "backtest";
@@ -146,6 +153,7 @@ function draw() {
   const z = map.getZoom(), b = map.getBounds().pad(0.05), rad = Math.max(1.8, Math.min(7, (z - 11) * 1.4));
   const col = [css("--s1"), css("--s2"), css("--s3")], ans = css("--future"), ctxc = css("--ctx"), past = css("--past");
   const showAns = BT() && document.getElementById("answers").checked, cs = Math.max(1.2, rad * 0.6);
+  drawStreets(z, b);
   const ip = DATA.inproc[mode];
   ctx.fillStyle = past;
   for (let i = 0; i < ip.length; i += 2) {
@@ -169,6 +177,58 @@ function draw() {
     ctx.strokeStyle = ans; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(p.x, p.y, rad + 2.2, 0, 6.283); ctx.stroke();
   }
 }
+// ponytail: streets drawn on the same canvas each frame (~20k points); tile it if the city grows
+function drawStreets(z, b) {
+  const W = [[0.6, 1, 1.8, 3, 4.5, 7, 10, 13], [1, 1.6, 2.6, 4, 6, 9, 12, 15], [1.4, 2.2, 3.4, 5, 7.5, 10.5, 14, 17]];
+  const rc = [css("--road"), css("--road"), css("--road2")], segs = [];
+  for (let c = 0; c <= 2; c++) {
+    ctx.strokeStyle = rc[c]; ctx.lineWidth = W[c][Math.max(0, z - 11)]; ctx.lineCap = ctx.lineJoin = "round"; ctx.beginPath();
+    for (const s of DATA.streets) {
+      if (s[1] !== c) continue;
+      const q = s[2], bb = s[3];
+      if (!b.intersects(bb)) continue;
+      let best = null, bl = 0;
+      for (let i = 0; i < q.length; i += 2) {
+        const p = map.latLngToContainerPoint([q[i] / 1e5, q[i + 1] / 1e5]);
+        if (i) { ctx.lineTo(p.x, p.y); const l = Math.hypot(p.x - prev.x, p.y - prev.y); if (l > bl) { bl = l; best = [prev, p]; } }
+        else ctx.moveTo(p.x, p.y);
+        var prev = p;
+      }
+      if (best) segs.push([bl, s[0], best, c]);
+    }
+    ctx.stroke();
+  }
+  if (z < 15) return;
+  // labels: longest straight pieces first, one per name per 250px, no overlaps
+  ctx.font = `500 ${z >= 17 ? 13 : 12}px ${css("--display")}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.lineWidth = 3; ctx.strokeStyle = css("--map"); ctx.fillStyle = css("--lab");
+  const boxes = [], named = {};
+  segs.sort((a, b) => b[3] - a[3] || b[0] - a[0]);
+  for (const [len, name, [p1, p2]] of segs) {
+    const w = ctx.measureText(name).width;
+    if (len < w + 12 || /^\d+$/.test(name)) continue;  // bare numbers = unnamed internal roads
+    const x = (p1.x + p2.x) / 2, y = (p1.y + p2.y) / 2, h = w / 2 + 4;
+    if ((named[name] || []).some(([a, c]) => Math.hypot(a - x, c - y) < 250)) continue;
+    if (boxes.some(([a, c, r]) => Math.abs(a - x) < r + h && Math.abs(c - y) < Math.min(r, h) * 0.5 + 10)) continue;
+    boxes.push([x, y, h]); (named[name] ||= []).push([x, y]);
+    let ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+    if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.strokeText(name, 0, 0); ctx.fillText(name, 0, 0); ctx.restore();
+  }
+}
+// bounding box per segment once, and the street search
+for (const s of DATA.streets) {
+  let a = Infinity, c = Infinity, e = -Infinity, f = -Infinity; const q = s[2];
+  for (let i = 0; i < q.length; i += 2) { a = Math.min(a, q[i]); c = Math.min(c, q[i + 1]); e = Math.max(e, q[i]); f = Math.max(f, q[i + 1]); }
+  s[3] = L.latLngBounds([a / 1e5, c / 1e5], [e / 1e5, f / 1e5]);
+}
+const byName = {};
+for (const s of DATA.streets) (byName[s[0]] ||= L.latLngBounds([])).extend(s[3]);
+document.getElementById("streets").innerHTML = Object.keys(byName).sort((a, b) => a.localeCompare(b, "he"))
+  .map(n => `<option value="${n.replace(/[&<>"']/g, ch => "&#" + ch.charCodeAt(0) + ";")}">`).join("");
+document.getElementById("street").addEventListener("change", e => {
+  const bb = byName[e.target.value.trim()]; if (bb) map.fitBounds(bb, { padding: [30, 30], maxZoom: 17 });
+});
 map.on("move zoom resize", draw);
 map.on("click", e => {
   const q = e.containerPoint; let best = null, bd = 120;

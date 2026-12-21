@@ -55,7 +55,16 @@ def main():
     c["geometry"] = c.geometry.simplify(2)
     cx = json.loads(c.to_crs(4326)[["name", "year", "units_before", "units_after", "geometry"]].to_json(drop_id=True))
 
-    data = {"backtest": bt_rows, "forecast": fc_rows, "inproc": {"backtest": inproc(BT_T), "forecast": inproc(FC_T)},
+    # streets: [name, class 0-2, flat lat/lon*1e5 ints] per segment; file is ITM though labelled 4326
+    st = gpd.read_file(RAW / "tlv_streets.geojson").set_crs(2039, allow_override=True)
+    st["geometry"] = st.geometry.simplify(1.5)
+    st = st.to_crs(4326).explode(index_parts=False)
+    big = st.t_sug_tezu.isin(["שדרות", "דרך"])
+    st["cls"] = np.where(st.speed >= 60, 2, np.where(big | (st.speed >= 50), 1, 0))
+    streets = [[r.t_rechov, int(r.cls), [round(v * 1e5) for x, y in r.geometry.coords for v in (y, x)]]
+               for r in st.itertuples()]
+
+    data = {"streets": streets, "backtest": bt_rows, "forecast": fc_rows, "inproc": {"backtest": inproc(BT_T), "forecast": inproc(FC_T)},
             "complexes": cx, "landuse": names, "stats": stats, "fcYear": FC_T, "btYear": BT_T}
     js = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     html = (M / "template.html").read_text(encoding="utf-8").replace("/*DATA*/null", js)
