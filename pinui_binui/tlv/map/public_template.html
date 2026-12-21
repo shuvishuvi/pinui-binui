@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>התחדשות בתל אביב</title>
+<meta name="description" content="חיפוש לפי כתובת: האם הבניין דומה לבניינים שנכנסו להתחדשות עירונית בתל אביב-יפו">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600&display=swap">
+<style>
+/* Desktop: panel beside the map. Phone: map fills the screen, search floats on top, panel is a bottom sheet. */
+:root {
+  color-scheme: light;
+  --panel: #ffffff; --ink: #1d2733; --muted: #55606c; --line: #d5dade; --soft: #f3f5f6; --focus: #1450a3;
+  --sea: #b5d9e8; --out: #e6e4de; --land: #f5f3ee; --park: #cde4bf; --road: #ffffff; --main: #fbe3a4; --edge: #d3cec3; --label: #434a52;
+  --high: #c23b12; --mid: #f0b23c; --low: #c3bfb7; --proc: #2f58a8; --none: #e4e0d8; --wall: #98938a;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--panel); color: var(--ink); font: 16px/1.5 Rubik, "Segoe UI", Arial, sans-serif; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--focus); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+h1, h2, h3, p, ul { margin: 0; }
+.app { display: grid; grid-template-columns: 400px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100vh; height: 100dvh; }
+header { grid-column: 1; padding: 20px 20px 14px; position: relative; z-index: 1200; }
+#panel { grid-column: 1; overflow-y: auto; padding: 4px 20px 24px; display: flex; flex-direction: column; gap: 20px; }
+#mapbox { grid-column: 2; grid-row: 1 / 3; position: relative; min-width: 0; border-inline-start: 1px solid var(--line); }
+#map { position: absolute; inset: 0; background: var(--out); }
+#cv { position: absolute; inset: 0; z-index: 450; pointer-events: none; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+h1 { font-size: 21px; font-weight: 600; line-height: 1.25; }
+.lang { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; min-height: 40px; padding: 0 14px; }
+.lang:hover, .btn:hover, .num:hover { background: var(--soft); }
+
+.search { position: relative; }
+.search label { display: block; font-weight: 500; margin-bottom: 6px; }
+#q { width: 100%; height: 52px; padding-inline: 14px 48px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; font-size: 17px; }
+#clear { position: absolute; inset-inline-end: 4px; bottom: 4px; width: 44px; height: 44px; border: 0; background: none; font-size: 24px; line-height: 1; color: var(--muted); }
+#list { position: absolute; top: 100%; inset-inline: 0; margin: 4px 0 0; padding: 4px; list-style: none; background: #fff; border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: 0 8px 24px rgb(29 39 51 / .18); max-height: 340px; overflow-y: auto; }
+#list li { padding: 10px 12px; border-radius: 7px; cursor: pointer; }
+#list li small { color: var(--muted); display: block; font-size: 14px; }
+#list li[aria-selected=true], #list li[role=option]:hover { background: #e4edf9; }
+#list li.note { cursor: default; color: var(--muted); }
+
+.muted { color: var(--muted); }
+#card { display: flex; flex-direction: column; gap: 14px; }
+#card h2 { font-size: 24px; font-weight: 600; line-height: 1.25; }
+#card h2:focus { outline: none; }
+.status { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 10px; background: var(--soft); }
+.status strong { display: block; font-weight: 600; font-size: 18px; line-height: 1.35; }
+.chip { flex: none; width: 22px; height: 22px; border-radius: 5px; border: 1px solid var(--wall); margin-top: 2px; }
+.scale { padding-top: 4px; }
+.bar { position: relative; height: 14px; border-radius: 7px; display: flex; overflow: visible; direction: inherit; }
+.bar i { display: block; height: 100%; }
+.bar i:first-child { width: 80%; background: var(--low); border-start-start-radius: 7px; border-end-start-radius: 7px; }
+.bar i:nth-child(2) { width: 15%; background: var(--mid); }
+.bar i:nth-child(3) { width: 5%; background: var(--high); border-start-end-radius: 7px; border-end-end-radius: 7px; }
+.bar b { position: absolute; top: -5px; width: 6px; height: 24px; margin-inline-start: -3px; background: var(--ink); border: 1px solid #fff; border-radius: 3px; }
+.ends { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); margin-top: 8px; }
+h3 { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+#card ul { padding-inline-start: 20px; }
+#card li { margin: 3px 0; }
+dl { display: grid; grid-template-columns: 1fr auto; margin: 0; }
+dt, dd { margin: 0; padding: 7px 0; border-bottom: 1px solid var(--line); }
+dt { color: var(--muted); } dd { font-weight: 500; text-align: end; }
+.warn { border: 1px solid #d9a92f; background: #fff8e2; border-radius: 10px; padding: 12px 14px; font-size: 15px; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--ink); border-radius: 8px; background: var(--panel); color: var(--ink); text-decoration: none; }
+.nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.num { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.num i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--wall); flex: none; }
+.key { display: grid; gap: 9px; border-top: 1px solid var(--line); padding-top: 16px; }
+.key div { display: flex; gap: 10px; align-items: flex-start; }
+.key .chip { width: 18px; height: 18px; margin-top: 3px; }
+footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 14px; color: var(--muted); display: grid; gap: 10px; justify-items: start; }
+dialog { border: 0; border-radius: 14px; padding: 24px; width: min(560px, calc(100vw - 32px)); max-height: 85dvh; color: var(--ink); }
+dialog::backdrop { background: rgb(29 39 51 / .5); }
+dialog h2 { font-size: 22px; font-weight: 600; margin-bottom: 14px; }
+dialog h3 { margin-top: 16px; }
+dialog .btn { margin-top: 20px; }
+#tip { position: absolute; z-index: 1100; pointer-events: none; background: var(--ink); color: #fff; padding: 4px 9px; border-radius: 6px; font-size: 14px; white-space: nowrap; transform: translate(-50%, -150%); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 820px) {
+  .app { display: block; position: relative; overflow: hidden; }
+  #mapbox { position: absolute; inset: 0; border: 0; }
+  header { position: absolute; inset: 0 0 auto; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; pointer-events: none; }
+  header > * { pointer-events: auto; }
+  .top { margin-bottom: 8px; background: rgb(255 255 255 / .94); border-radius: 10px; padding: 6px 6px 6px 12px; }
+  [dir=rtl] .top { padding: 6px 12px 6px 6px; }
+  h1 { font-size: 17px; }
+  .search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #list { max-height: 45dvh; }
+  #panel { position: absolute; inset: auto 0 0; z-index: 1100; max-height: 48dvh; background: var(--panel); border-radius: 16px 16px 0 0;
+    box-shadow: 0 -4px 20px rgb(29 39 51 / .2); padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); gap: 16px; }
+  #card h2 { font-size: 21px; }
+  .leaflet-top { top: 128px !important; }
+}
+/* minimal Leaflet core css */
+.leaflet-pane,.leaflet-layer,.leaflet-zoom-box{position:absolute;left:0;top:0}
+.leaflet-container{overflow:hidden;font:inherit;-webkit-tap-highlight-color:transparent;touch-action:none}
+.leaflet-pane{z-index:400}.leaflet-grab{cursor:grab}.leaflet-dragging .leaflet-grab{cursor:grabbing}
+.leaflet-top,.leaflet-bottom{position:absolute;z-index:1000;pointer-events:none}.leaflet-top{top:0}.leaflet-right{right:0}.leaflet-bottom{bottom:0}.leaflet-left{left:0}
+.leaflet-control{position:relative;pointer-events:auto}.leaflet-top .leaflet-control{margin:12px}
+.leaflet-bar{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 5px rgb(29 39 51 / .2)}
+.leaflet-bar a{display:block;width:44px;height:44px;text-align:center;text-decoration:none;color:var(--ink);font:500 24px/42px Rubik,Arial,sans-serif}
+.leaflet-bar a+a{border-top:1px solid var(--line)}.leaflet-bar a:hover{background:var(--soft)}
+.leaflet-bar a.leaflet-disabled{color:#9aa3ab}
+.leaflet-control-attribution{background:rgb(255 255 255 / .85);color:var(--muted);font-size:12px;padding:1px 7px}
+@media (max-width: 820px) { .leaflet-control-attribution { display: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="top"><h1 data-t="title"></h1><button class="lang" id="lang" type="button"></button></div>
+    <div class="search" role="search">
+      <label for="q" data-t="searchLabel"></label>
+      <input id="q" type="text" dir="auto" autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="list" aria-autocomplete="list">
+      <button id="clear" type="button" hidden>×</button>
+      <ul id="list" role="listbox" hidden></ul>
+    </div>
+  </header>
+  <main id="panel">
+    <section id="card"></section>
+    <section class="key" id="key"></section>
+    <footer><p data-t="sources"></p><button class="btn" type="button" id="how" data-t="howBtn"></button></footer>
+  </main>
+  <div id="mapbox"><div id="map" dir="ltr"></div><canvas id="cv"></canvas><div id="tip" hidden></div></div>
+</div>
+<div class="sr" aria-live="polite" id="live"></div>
+<dialog id="dlg" aria-labelledby="dlgh"></dialog>
+
+<script id="data" type="application/json">/*DATA*/</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const D = JSON.parse($("data").textContent); $("data").remove();
+const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const css = Object.fromEntries("sea out land park road main edge label high mid low proc none wall ink".split(" ")
+  .map(k => [k, getComputedStyle(document.documentElement).getPropertyValue("--" + k).trim()]));
+
+/* ---------- words ---------- */
+const T = {
+  he: {
+    title: "התחדשות בתל אביב", other: "English", searchLabel: "מה הכתובת?", ph: "לדוגמה: דיזנגוף 50", clear: "ניקוי החיפוש",
+    introH: "האם הבניין שלי דומה לבניינים שהתחדשו?",
+    intro: "כותבים כתובת, או לוחצים על בניין במפה. התחדשות (פינוי־בינוי) היא הריסה של בניינים ישנים ובנייה של חדשים במקומם, עם יותר דירות.",
+    keyH: "מה אומרים הצבעים?",
+    high: "דומה מאוד לבניינים שהתחילו התחדשות", mid: "דומה במידה מסוימת", low: "פחות דומה", proc: "כבר יש כאן תוכנית בנייה או הכרזה", none: "לא נבדק",
+    pos: n => `הוא דומה להם יותר מ־${n} מכל 100 בניינים שבדקנו בעיר.`, less: "פחות דומה", more: "דומה יותר",
+    plan: y => `ב־${y} הוגשה תוכנית שמוסיפה דירות במקום הזה.`, decl: y => y ? `ב־${y} המדינה הכריזה על המקום כמתחם פינוי־בינוי.` : "המקום נמצא במתחם פינוי־בינוי מוכרז. תאריך ההכרזה לא ידוע.",
+    procMore: "זו עובדה מתוך נתונים רשמיים, לא הערכה. כדי לדעת מה המצב היום, כדאי לפנות לעירייה.",
+    why: ["המגרש לא מיועד למגורים, ואנחנו בודקים רק בנייני מגורים.", "זה מגדל גבוה, ומגדלים לא נכללים בבדיקה.", "זה בית של קומה אחת או מבנה קטן, ואנחנו בודקים רק בניינים של שתי קומות ומעלה.",
+      "זה מבנה ציבור, ואנחנו בודקים רק בנייני מגורים.", "הבניין מופיע בנתוני העירייה כמבנה בבנייה.", "המבנה לא מופיע בנתוני העירייה כבניין מגורים רגיל."],
+    upH: "מה מקרב אותו לבניינים שהתחדשו", downH: "מה מרחיק אותו",
+    g: { age: f => f.y ? `שנת הבנייה (${f.y})` : "שנת הבנייה לא ידועה", size: () => "גודל הבניין", plot: f => f.p ? `המגרש (${f.p} מ״ר)` : "המגרש", rail: f => `המרחק מקו רכבת קלה או מטרו (${f.r})`,
+      price: () => "מחירי הדירות באזור", nearby: () => "כמות ההתחדשות בסביבה", area: () => "מאפייני האזור (צפיפות, גיל התושבים, ארנונה)", zoning: () => "מה שמותר לבנות במגרש", build: () => "סוג הבנייה (עמודים, אסבסט)" },
+    factsH: "פרטי הבניין", year: "שנת בנייה", floors: "קומות (בלי קומת הקרקע)", units: "דירות (הערכה)", rail: "לקו רכבת קלה או מטרו", unk: "לא ידוע", m: "מ׳", km: "ק״מ", around: "כ־",
+    warn: "<b>זו הערכה, לא הבטחה.</b> בבדיקה על שנים קודמות הכלי זיהה רק כשליש מהפרויקטים. לא כדאי לקנות או למכור דירה לפיו.",
+    street: "לראות את הרחוב ב־Google", share: "העתקת קישור", copied: "הקישור הועתק", noAddr: "בניין בלי כתובת רשומה", also: "כתובות נוספות:",
+    noB: "לא מצאנו בניין בכתובת הזו", noBt: "הכתובת קיימת ברשימת העירייה, אבל אין לידה בניין בנתונים שלנו. הנקודה מסומנת במפה.",
+    pick: "בחרו מספר בית", nStreet: n => `${n} כתובות`, noRes: "לא מצאנו את הרחוב הזה בתל אביב-יפו. נסו לכתוב רק חלק מהשם.", noNum: (s, n) => `אין מספר ${n} ב${s}. הנה הקרובים:`, results: n => `${n} תוצאות`,
+    map: "מפת הבניינים בתל אביב-יפו. כל המידע זמין גם בחיפוש לפי כתובת.", zin: "התקרבות", zout: "התרחקות", zoomTip: "לוחצים כדי להתקרב",
+    sources: "הנתונים: עיריית תל אביב-יפו, משרד הבינוי והשיכון, מנהל התכנון ורשות המסים. פרויקט של סטודנטים, לא אתר רשמי.", howBtn: "איך זה עובד?", close: "סגירה",
+    how: `<h2 id="dlgh">איך זה עובד?</h2><p>אספנו נתונים ציבוריים על הבניינים בתל אביב-יפו, ובדקנו מה משותף לבניינים שהתחילו התחדשות מאז 2011. לכל בניין אחר חישבנו כמה הוא דומה להם.</p>
+      <h3>אפשר לסמוך על זה?</h3><p>רק באופן חלקי. בבדיקה על שנים קודמות, סימנו את 5% הבניינים הכי דומים. ביניהם היו בניינים מ־25 מתוך 76 פרויקטים שהתחילו אחר כך. בחירה אקראית הייתה מוצאת 19. ההבדל קטן, וייתכן שחלקו מקרי.</p>
+      <h3>מה הכלי לא יודע?</h3><p>הוא לא יודע מה הדיירים רוצים, אם יש יזם, או מה העירייה תחליט. בניין "דומה מאוד" יכול לא להתחדש לעולם, ובניין "פחות דומה" יכול להתחיל מחר.</p>
+      <h3>למה הבניין שלי לא נבדק?</h3><p>בדקנו רק בנייני מגורים של שתי קומות ומעלה, שאינם מגדלים.</p>
+      <p style="margin-top:16px"><a href="tlv_map.html">המפה הטכנית של הפרויקט (באנגלית)</a></p>`,
+  },
+  en: {
+    title: "Tel Aviv renewal", other: "עברית", searchLabel: "What is the address?", ph: "For example: Dizengoff 50", clear: "Clear search",
+    introH: "Is my building like the ones that were renewed?",
+    intro: "Type an address, or click a building on the map. Renewal (pinui-binui) means old buildings are torn down and new ones with more apartments are built in their place.",
+    keyH: "What do the colours mean?",
+    high: "Very similar to buildings that started renewal", mid: "Somewhat similar", low: "Less similar", proc: "Already has a building plan or declaration", none: "Not checked",
+    pos: n => `It is more like them than ${n} of every 100 buildings we checked in the city.`, less: "Less similar", more: "More similar",
+    plan: y => `In ${y} a plan was submitted that adds apartments here.`, decl: y => y ? `In ${y} the state declared this a pinui-binui area.` : "This is inside a declared pinui-binui area. The date is not known.",
+    procMore: "This is a fact from official records, not an estimate. To find out where it stands today, ask the municipality.",
+    why: ["This plot is not meant for housing, and we only check residential buildings.", "This is a high-rise tower, and towers are not part of the check.", "This is a one-floor house or a small structure. We only check buildings with two floors or more.",
+      "This is a public building, and we only check residential buildings.", "City records list this building as under construction.", "City records do not list this as a regular residential building."],
+    upH: "What makes it more similar", downH: "What makes it less similar",
+    g: { age: f => f.y ? `Year built (${f.y})` : "Year built is unknown", size: () => "Size of the building", plot: f => f.p ? `The plot (${f.p} m²)` : "The plot", rail: f => `Distance to a light rail or metro line (${f.r})`,
+      price: () => "Apartment prices in the area", nearby: () => "How much renewal there is nearby", area: () => "The area (density, residents' age, city tax zone)", zoning: () => "What may be built on the plot", build: () => "Type of construction (pillars, asbestos)" },
+    factsH: "About the building", year: "Year built", floors: "Floors (not counting ground floor)", units: "Apartments (estimate)", rail: "To a light rail or metro line", unk: "Unknown", m: "m", km: "km", around: "about ",
+    warn: "<b>This is an estimate, not a promise.</b> When we tested it on past years, it found only about 1 in 3 projects. Do not buy or sell a home because of it.",
+    street: "See the street on Google", share: "Copy link", copied: "Link copied", noAddr: "Building with no listed address", also: "Other addresses:",
+    noB: "No building found at this address", noBt: "The address is on the city's list, but our data has no building next to it. The spot is marked on the map.",
+    pick: "Choose a house number", nStreet: n => `${n} addresses`, noRes: "We could not find this street in Tel Aviv-Yafo. Try typing only part of the name.", noNum: (s, n) => `There is no number ${n} on ${s}. These are the closest:`, results: n => `${n} results`,
+    map: "Map of buildings in Tel Aviv-Yafo. The same information is available by searching for an address.", zin: "Zoom in", zout: "Zoom out", zoomTip: "Click to zoom in",
+    sources: "Data: Tel Aviv-Yafo municipality, Ministry of Construction and Housing, Planning Administration, Tax Authority. A student project, not an official site.", howBtn: "How does it work?", close: "Close",
+    how: `<h2 id="dlgh">How does it work?</h2><p>We collected public data about the buildings in Tel Aviv-Yafo and looked at what the buildings that started renewal since 2011 have in common. For every other building we worked out how similar it is to them.</p>
+      <h3>Can I trust it?</h3><p>Only partly. We tested it on past years by marking the 5% most similar buildings. They included buildings from 25 of the 76 projects that started afterwards. Picking at random would find 19. The difference is small, and part of it may be luck.</p>
+      <h3>What does it not know?</h3><p>It does not know what the residents want, whether there is a developer, or what the city will decide. A "very similar" building may never be renewed, and a "less similar" one may start tomorrow.</p>
+      <h3>Why was my building not checked?</h3><p>We only checked residential buildings with two floors or more that are not towers.</p>
+      <p style="margin-top:16px"><a href="tlv_map.html">The project's technical map</a></p>`,
+  },
+};
+let lang = "he";
+try { lang = localStorage.getItem("lang") || lang; } catch {}
+const ql = new URLSearchParams(location.search).get("lang"); if (T[ql]) lang = ql; if (!T[lang]) lang = "he";
+const t = () => T[lang];
+
+/* ---------- geometry: everything in web-mercator units (256 px world) ---------- */
+const mx = lon => (lon + 180) / 360 * 256;
+const my = lat => (0.5 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / (2 * Math.PI)) * 256;
+function ring(q, k = 1e6) {
+  const o = new Float64Array(q.length); let a = 0, b = 0;
+  for (let i = 0; i < q.length; i += 2) { a += q[i]; b += q[i + 1]; o[i] = mx(b / k); o[i + 1] = my(a / k); }
+  return o;
+}
+function box(rs) {
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (const r of rs) for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); c = Math.max(c, r[i]); b = Math.min(b, r[i + 1]); d = Math.max(d, r[i + 1]); }
+  return [a, b, c, d];
+}
+const LEVEL = s => s === -1 ? "proc" : s === -2 ? "none" : s >= 950 ? "high" : s >= 800 ? "mid" : "low";
+const B = D.b.map(([id, rs, hood, year, floors, units, plot, rail, s, x, y]) => {
+  const r = rs.map(q => ring(q)); return { id, r, bb: box(r), hood, year, floors, units, plot, rail, s, x, y, lv: LEVEL(s), ad: [] };
+});
+const S = D.streets.map(([he, en, v], i) => {
+  const ad = []; for (let k = 0; k < v.length; k += 5) ad.push({ st: i, n: v[k], e: v[k + 1], b: v[k + 2], la: v[k + 3] / 1e5, lo: v[k + 4] / 1e5 });
+  return { he, en: en || he, ad };
+});
+for (const s of S) for (const a of s.ad) if (a.b >= 0) B[a.b].ad.push(a);
+for (const b of B) { b.ad.sort((p, q) => p.e.length - q.e.length); b.no = [...new Set(b.ad.filter(a => a.st === b.ad[0].st).map(a => a.n))].slice(0, 2).join(", "); }
+const enOf = Object.fromEntries(S.map(s => [s.he, s.en]));
+const roads = D.roads.map(([n, c, q]) => { const r = ring(q); return { n, c, r, bb: box([r]) }; });
+const parks = D.green.map(q => { const r = ring(q); return { r, bb: box([r]) }; });
+const city = D.city.map(q => ring(q));
+const hoods = D.hoods.map(([n, la, lo, ha]) => ({ n, x: mx(lo), y: my(la), ha })).sort((a, b) => b.ha - a.ha);
+// the sea: everything west of the city's western edge, continued north and south along the coast
+const sea = (() => {
+  const big = city.reduce((a, b) => b.length > a.length ? b : a), [, y0, , y1] = box([big]), N = 160, west = new Float64Array(N).fill(Infinity);
+  for (let i = 0; i < big.length; i += 2) {
+    const j = (i + 2) % big.length, n = 1 + Math.ceil(Math.abs(big[j + 1] - big[i + 1]) / (y1 - y0) * N * 2);
+    for (let k = 0; k <= n; k++) { const x = big[i] + (big[j] - big[i]) * k / n, y = big[i + 1] + (big[j + 1] - big[i + 1]) * k / n, c = Math.min(N - 1, Math.floor((y - y0) / (y1 - y0) * N)); west[c] = Math.min(west[c], x); }
+  }
+  const p = [], at = i => [west[i] + .004, y0 + (i + .5) / N * (y1 - y0)], a = at(6), b = at(N - 14), k = (b[0] - a[0]) / (b[1] - a[1]), ext = (q, dy) => [q[0] + k * dy, q[1] + dy], far = y1 - y0;
+  p.push(ext(a, -far)); for (let i = 6; i <= N - 14; i++) p.push(at(i)); p.push(ext(b, far));
+  p.push([a[0] - 3 * far, b[1] + far], [a[0] - 3 * far, a[1] - far]);
+  return Float64Array.from(p.flat());
+})();
+
+/* ---------- map ---------- */
+const map = L.map("map", { zoomAnimation: false, zoomControl: false, attributionControl: true, minZoom: 12, maxZoom: 20, zoomSnap: 0.5, zoomDelta: 1, wheelPxPerZoomLevel: 90,
+  maxBounds: [[31.98, 34.66], [32.2, 34.93]], maxBoundsViscosity: 0.8 });
+map.attributionControl.setPrefix(false).addAttribution("© עיריית תל אביב-יפו");
+const zoomCtl = L.control.zoom({ position: "topleft" }).addTo(map);
+const cv = $("cv"), g = cv.getContext("2d");
+let sel = null, pin = null, queued = false;
+const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); } };
+
+function draw() {
+  const { x: w, y: h } = map.getSize(), dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + "px"; cv.style.height = h + "px"; }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const z = map.getZoom(), k = 2 ** z, o = map.getPixelBounds().min, ox = o.x, oy = o.y;
+  const vx0 = (ox - 20) / k, vy0 = (oy - 20) / k, vx1 = (ox + w + 20) / k, vy1 = (oy + h + 20) / k;
+  const vis = q => q[2] >= vx0 && q[0] <= vx1 && q[3] >= vy0 && q[1] <= vy1;
+  const trace = (r, close) => { g.moveTo(r[0] * k - ox, r[1] * k - oy); for (let i = 2; i < r.length; i += 2) g.lineTo(r[i] * k - ox, r[i + 1] * k - oy); if (close) g.closePath(); };
+  g.fillStyle = css.out; g.fillRect(0, 0, w, h);
+  g.fillStyle = css.sea; g.beginPath(); trace(sea, 1); g.fill();
+  g.fillStyle = css.land; g.beginPath(); for (const r of city) trace(r, 1); g.fill();
+  g.fillStyle = css.park; g.beginPath(); for (const p of parks) if (vis(p.bb)) trace(p.r, 1); g.fill();
+
+  const rv = roads.filter(r => vis(r.bb)), wid = c => Math.max([.7, 1.4, 2][c], [7, 11, 15][c] * 2 ** (z - 17.2));
+  g.lineCap = g.lineJoin = "round";
+  if (z >= 14.5) for (let c = 0; c < 3; c++) { g.strokeStyle = css.edge; g.lineWidth = wid(c) + 1.6; g.beginPath(); for (const r of rv) if (r.c === c) trace(r.r); g.stroke(); }
+  for (let c = 0; c < 3; c++) { g.strokeStyle = c === 2 ? css.main : css.road; g.lineWidth = wid(c); g.beginPath(); for (const r of rv) if (r.c === c) trace(r.r); g.stroke(); }
+
+  const bv = B.filter(b => vis(b.bb));
+  for (const lv of ["none", "low", "mid", "proc", "high"]) {
+    if (z < 14.5) {  // far away: a dot per building, coloured ones a bit larger
+      if (lv === "none") continue;
+      const s = (lv === "low" ? 1.5 : 3) * Math.max(1, 1.45 ** (z - 13)); g.fillStyle = css[lv];
+      for (const b of bv) if (b.lv === lv) g.fillRect((b.bb[0] + b.bb[2]) / 2 * k - ox - s / 2, (b.bb[1] + b.bb[3]) / 2 * k - oy - s / 2, s, s);
+    } else {
+      g.fillStyle = css[lv]; g.strokeStyle = css.wall; g.lineWidth = z >= 17 ? 1 : .5; g.beginPath();
+      for (const b of bv) if (b.lv === lv) for (const r of b.r) trace(r, 1);
+      g.fill(); g.stroke();
+    }
+  }
+  if (sel) { g.beginPath(); for (const r of sel.r) trace(r, 1); g.strokeStyle = "#fff"; g.lineWidth = 7; g.stroke(); g.strokeStyle = css.ink; g.lineWidth = 3.5; g.stroke(); }
+
+  const F = "Rubik, Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+  const boxes = [], free = (x, y, a, b) => !boxes.some(q => Math.abs(q[0] - x) < q[2] + a && Math.abs(q[1] - y) < q[3] + b);
+  if (z >= 17) {  // house numbers, on the building
+    const nb = []; g.direction = "ltr"; g.font = `500 ${Math.min(15, 11 + (z - 17) * 2)}px ${F}`;
+    for (const b of bv) if (b.no) {
+      const bw = (b.bb[2] - b.bb[0]) * k; let s = b === sel && view.a ? String(view.a.n) : b.no; if (g.measureText(s).width > bw * .95) s = String(b.ad[0].n);
+      if (g.measureText(s).width > bw * 1.15) continue;
+      const nx = (b.bb[0] + b.bb[2]) / 2 * k - ox, ny = (b.bb[1] + b.bb[3]) / 2 * k - oy, na = g.measureText(s).width / 2 + 1;
+      if (nb.some(q => Math.abs(q[0] - nx) < q[2] + na && Math.abs(q[1] - ny) < 13)) continue;
+      nb.push([nx, ny, na]);
+      g.fillStyle = b.lv === "high" || b.lv === "proc" ? "#fff" : css.ink; g.fillText(s, nx, ny + .5);
+    }
+  }
+  if (z >= 15.5) streetNames(rv, z, k, ox, oy, boxes, F);
+  else {
+    g.fillStyle = css.label; g.strokeStyle = "rgb(255 255 255 / .9)"; g.lineWidth = 4; g.direction = "rtl"; g.font = `500 ${z >= 14 ? 15 : 13}px ${F}`;
+    for (const q of hoods) {
+      const x = q.x * k - ox, y = q.y * k - oy; if (x < 0 || y < 0 || x > w || y > h) continue;
+      const a = g.measureText(q.n).width / 2 + 6; if (!free(x, y, a, 11)) continue;
+      boxes.push([x, y, a, 11]); g.strokeText(q.n, x, y); g.fillText(q.n, x, y);
+    }
+  }
+  const pp = pin ? [mx(pin.lo), my(pin.la)] : sel ? [(sel.bb[0] + sel.bb[2]) / 2, sel.bb[1]] : null;
+  if (pp) {
+    const x = pp[0] * k - ox, y = pp[1] * k - oy - 2; g.fillStyle = css.ink; g.strokeStyle = "#fff"; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x - 9, y - 17); g.arc(x, y - 23, 11, Math.PI * .8, Math.PI * .2); g.closePath(); g.stroke(); g.fill();
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y - 23, 4, 0, 7); g.fill();
+  }
+}
+function streetNames(rv, z, k, ox, oy, boxes, F) {
+  const px = z >= 17.5 ? 14 : 12.5, seg = [], done = {};
+  g.font = `500 ${px}px ${F}`; g.lineWidth = 4; g.strokeStyle = "#fff"; g.fillStyle = css.label;
+  for (const s of rv) {
+    if (!s.n || /^\d+$/.test(s.n)) continue;  // bare numbers are unnamed internal roads
+    let bl = 0, bi = 0; for (let i = 2; i < s.r.length; i += 2) { const l = Math.hypot(s.r[i] - s.r[i - 2], s.r[i + 1] - s.r[i - 1]); if (l > bl) { bl = l; bi = i; } }
+    seg.push([s.c, bl * k, s, bi]);
+  }
+  seg.sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+  for (const [, len, s, i] of seg) {
+    const n = lang === "en" && enOf[s.n] || s.n, tw = g.measureText(n).width; if (len < tw * .8) continue;
+    const x1 = s.r[i - 2] * k - ox, y1 = s.r[i - 1] * k - oy, x2 = s.r[i] * k - ox, y2 = s.r[i + 1] * k - oy, x = (x1 + x2) / 2, y = (y1 + y2) / 2;
+    if ((done[n] ||= []).some(q => Math.hypot(q[0] - x, q[1] - y) < 280)) continue;
+    let a = Math.atan2(y2 - y1, x2 - x1); if (a > Math.PI / 2) a -= Math.PI; else if (a < -Math.PI / 2) a += Math.PI;
+    const hw = Math.abs(Math.cos(a)) * tw / 2 + 7, hh = Math.abs(Math.sin(a)) * tw / 2 + 7;
+    if (boxes.some(q => Math.abs(q[0] - x) < (q[2] + hw) * .8 && Math.abs(q[1] - y) < (q[3] + hh) * .8)) continue;
+    boxes.push([x, y, hw, hh]); done[n].push([x, y]);
+    g.direction = /[א-ת]/.test(n) ? "rtl" : "ltr"; g.save(); g.translate(x, y); g.rotate(a); g.strokeText(n, 0, 0); g.fillText(n, 0, 0); g.restore();
+  }
+}
+function hit(p) {
+  const k = 2 ** map.getZoom(), o = map.getPixelBounds().min, x = (p.x + o.x) / k, y = (p.y + o.y) / k, tol = 8 / k; let near = null, nd = tol;
+  for (const b of B) {
+    const q = b.bb; if (x < q[0] - tol || x > q[2] + tol || y < q[1] - tol || y > q[3] + tol) continue;
+    let inside = false;
+    for (const r of b.r) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2)
+      if (r[i + 1] > y !== r[j + 1] > y && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) inside = !inside;
+    if (inside) return b;
+    const d = Math.hypot(Math.max(q[0] - x, 0, x - q[2]), Math.max(q[1] - y, 0, y - q[3])); if (d < nd) { nd = d; near = b; }
+  }
+  return near;
+}
+map.on("move zoom resize", redraw);
+map.on("click", e => {
+  if (map.getZoom() < 15.5) return map.setView(e.latlng, 17);
+  const b = hit(e.containerPoint); if (b) showBuilding(b, null, false);
+});
+const tip = $("tip");
+if (matchMedia("(hover: hover)").matches) {
+  map.on("mousemove", e => {
+    const b = map.getZoom() >= 15.5 ? hit(e.containerPoint) : null; $("map").style.cursor = b ? "pointer" : "";
+    tip.hidden = !b; if (b) { tip.textContent = b.ad[0] ? addr(b.ad[0]) : t().noAddr; tip.style.left = e.containerPoint.x + "px"; tip.style.top = e.containerPoint.y + "px"; }
+  });
+  map.on("mouseout movestart", () => { tip.hidden = true; });
+}
+const phone = () => matchMedia("(max-width: 820px)").matches;
+function goTo(la, lo, z) {
+  map.setView([la, lo], z, { animate: false });
+  if (phone()) { const top = 130, sheet = $("panel").offsetHeight, H = map.getSize().y; map.panBy([0, H / 2 - (top + (H - sheet - top) / 2) - 10], { animate: false }); }
+}
+
+/* ---------- panel ---------- */
+const sname = s => lang === "en" ? s.en : s.he;
+const ent = e => lang === "en" && e ? [..."אבגדהוזחטי"].reduce((v, c, i) => v.replace(c, "ABCDEFGHIJ"[i]), e) : e;
+const addr = a => `${sname(S[a.st])} ${a.n}${ent(a.e)}`;
+const chip = lv => `<span class="chip" style="background:var(--${lv})"></span>`;
+const dist = m => m == null ? t().unk : m >= 1000 ? `${(m / 1000).toFixed(1)} ${t().km}` : `${Math.round(m / 10) * 10} ${t().m}`;
+let view = { k: "intro" };
+function setHash(h) { try { history.replaceState(null, "", h || location.pathname + location.search); } catch {} }
+
+function showIntro() { view = { k: "intro" }; sel = pin = null; setHash(""); render(); redraw(); }
+function showBuilding(b, a, move = true) {
+  a ||= b.ad[0] || null; q.value = a ? addr(a) : ""; $("clear").hidden = !q.value; view = { k: "b", b, a }; sel = b; pin = null; setHash("#b=" + b.id); render();
+  const lo = (b.bb[0] + b.bb[2]) / 2 / 256 * 360 - 180, la = Math.atan(Math.sinh(Math.PI * (1 - (b.bb[1] + b.bb[3]) / 256))) * 180 / Math.PI;
+  view.ll = [la, lo]; render();
+  if (move || phone()) goTo(la, lo, Math.max(map.getZoom(), 18));
+  $("panel").scrollTop = 0; if (move) $("card").querySelector("h2").focus({ preventScroll: true }); redraw();
+}
+function showAddress(a) {
+  $("q").value = addr(a); $("clear").hidden = false; closeList();
+  if (a.b >= 0) return showBuilding(B[a.b], a);
+  view = { k: "nob", a }; sel = null; pin = a; setHash(""); render(); goTo(a.la, a.lo, 18); $("card").querySelector("h2").focus({ preventScroll: true }); redraw();
+}
+function showStreet(s) {
+  $("q").value = sname(s) + " "; $("clear").hidden = false; closeList(); view = { k: "st", s }; sel = pin = null; setHash(""); render();
+  map.fitBounds(L.latLngBounds(s.ad.map(a => [a.la, a.lo])), { maxZoom: 17, animate: false, paddingTopLeft: [30, phone() ? 140 : 30], paddingBottomRight: [30, phone() ? $("panel").offsetHeight + 20 : 30] });
+  $("panel").scrollTop = 0; $("card").querySelector("h2").focus({ preventScroll: true }); redraw();
+}
+function render() {
+  const w = t(), c = $("card");
+  if (view.k === "intro") c.innerHTML = `<h2 tabindex="-1">${w.introH}</h2><p>${w.intro}</p>`;
+  else if (view.k === "nob") c.innerHTML = `<h2 tabindex="-1">${esc(addr(view.a))}</h2><div class="status">${chip("none")}<div><strong>${w.noB}</strong><p>${w.noBt}</p></div></div>`;
+  else if (view.k === "st") {
+    c.innerHTML = `<h2 tabindex="-1">${esc(sname(view.s))}</h2><p class="muted">${w.pick}</p><div class="nums">` +
+      view.s.ad.map((a, i) => { const lv = a.b >= 0 ? B[a.b].lv : "none"; return `<button type="button" class="num" data-i="${i}"><i style="background:var(--${lv})"></i>${a.n}${esc(ent(a.e))}<span class="sr">, ${w[lv]}</span></button>`; }).join("") + `</div>`;
+  } else {
+    const { b, a } = view, f = { y: b.year, p: b.plot && b.plot.toLocaleString("en-US"), r: dist(b.rail) }, lv = b.lv;
+    const rest = b.ad.filter(q => q !== a && (!a || q.st !== a.st || q.n !== a.n)), seen = new Set(), others = rest.filter(q => { const n = q.st + "," + q.n; return !seen.has(n) && seen.add(n); }).slice(0, 5);
+    let s = `<div><h2 tabindex="-1">${a ? esc(addr(a)) : w.noAddr}</h2>` + (lang === "he" && b.hood != null ? `<p class="muted">${esc(D.hoods[b.hood][0])}</p>` : "") +
+      (others.length ? `<p class="muted">${w.also} ${others.map(q => esc(addr(q))).join(" · ")}</p>` : "") + `</div>`;
+    const say = lv === "proc" ? (b.y ? w.decl(b.x) : w.plan(b.x)) : lv === "none" ? w.why[b.x] : w.pos(Math.min(99, Math.floor(b.s / 10)));
+    s += `<div class="status">${chip(lv)}<div><strong>${w[lv]}</strong><p>${say}</p></div></div>`;
+    if (b.s >= 0) {
+      s += `<div class="scale" aria-hidden="true"><div class="bar"><i></i><i></i><i></i><b style="inset-inline-start:${b.s / 10}%"></b></div><div class="ends"><span>${w.less}</span><span>${w.more}</span></div></div><p class="warn">${w.warn}</p>`;
+      const li = v => `<ul>${v.map(i => `<li>${w.g[D.groups[i]](f)}</li>`).join("")}</ul>`, up = b.x.length ? `<div><h3>${w.upH}</h3>${li(b.x)}</div>` : "", dn = b.y.length ? `<div><h3>${w.downH}</h3>${li(b.y)}</div>` : "";
+      s += lv === "low" ? dn + up : up + dn;
+    }
+    if (lv === "proc") s += `<p>${w.procMore}</p>`;
+    s += `<div><h3>${w.factsH}</h3><dl><dt>${w.year}</dt><dd>${b.year ?? w.unk}</dd><dt>${w.floors}</dt><dd>${b.floors ?? w.unk}</dd>` +
+      (b.units && lv !== "none" ? `<dt>${w.units}</dt><dd>${w.around}${Math.max(1, b.units)}</dd>` : "") + (b.rail != null ? `<dt>${w.rail}</dt><dd>${dist(b.rail)}</dd>` : "") + `</dl></div>`;
+    if (view.ll) s += `<div class="acts"><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${view.ll.map(v => v.toFixed(6))}">${w.street}</a><button type="button" class="btn" id="share">${w.share}</button></div>`;
+    c.innerHTML = s;
+  }
+  $("key").innerHTML = `<h3>${w.keyH}</h3>` + ["high", "mid", "low", "proc", "none"].map(k => `<div>${chip(k)}<span>${w[k]}</span></div>`).join("");
+}
+$("card").addEventListener("click", async e => {
+  const n = e.target.closest(".num"); if (n) return showAddress(view.s.ad[n.dataset.i]);
+  if (e.target.id === "share") try { await navigator.clipboard.writeText(location.href); e.target.textContent = $("live").textContent = t().copied; } catch { prompt(t().share, location.href); }
+});
+
+/* ---------- search ---------- */
+const norm = s => s.toLowerCase().replace(/["'׳״`´’]/g, "").replace(/[-־,.()]/g, " ").replace(/\s+/g, " ").trim();
+// consonants only, so spelling variants and Hebrew/Latin meet: rotshild = Rothschild = רוטשילד, alenbi = Allenby = אלנבי
+const HE = { ב: "b", ג: "g", ד: "d", ז: "z", ט: "t", כ: "k", ך: "k", ל: "l", מ: "m", ם: "m", נ: "n", ן: "n", ס: "s", פ: "p", ף: "p", צ: "z", ץ: "z", ק: "k", ר: "r", ש: "s", ת: "t" };
+const bones = w => (/[א-ת]/.test(w) ? [...w].map(c => HE[c] || "").join("")
+  : w.replace(/sch|sh/g, "$").replace(/ch|kh/g, "").replace(/t[sz]/g, "z").replace(/\$/g, "s").replace(/ph|f/g, "p").replace(/[cq]/g, "k").replace(/j/g, "g").replace(/[vw]/g, "b").replace(/[^bdgklmnprstz]/g, "")).replace(/(.)\1+/g, "$1");
+for (const s of S) { s.tk = [norm(s.he), norm(s.en)].map(v => v.split(" ")); s.bk = s.tk.map(v => v.map(bones)); }
+const EL = "אבגדהו";
+function find(raw) {
+  const q = norm(raw).replace(/(^| )(תל אביב( יפו)?|tel aviv( yafo| jaffa)?|israel|ישראל)$/, "").replace(/^(רחוב|רח|שדרות|שד|street) /, "").trim();
+  let tk = q.split(" ").filter(w => w && !["street", "st", "blvd", "boulevard"].includes(w)), num = null, ent = "";
+  for (let i = tk.length - 1; i >= 0 && tk.length > 1; i--) { const m = tk[i].match(/^(\d+)([א-ת]|[a-f])?$/); if (m) { num = +m[1]; ent = m[2] || ""; if (/[a-f]/.test(ent)) ent = EL["abcdef".indexOf(ent)]; tk = tk.filter((_, j) => j !== i); break; } }
+  if (tk.join("").length < 2) return { items: [] };
+  const run = (key, words) => S.map(s => {
+    let best = -1; s[key].forEach(v => { if (words.every(w => v.some(x => x.startsWith(w)))) { const full = words.filter(w => v.includes(w)).length; best = Math.max(best, full * 1000 + (full === v.length ? 3000 : 0) + (v[0].startsWith(words[0]) ? 400 : 0) + Math.min(300, s.ad.length)); } });
+    return [best, s];
+  }).filter(r => r[0] >= 0).sort((a, b) => b[0] - a[0]).map(r => r[1]);
+  const st = run("tk", tk), bw = tk.map(bones).filter(Boolean), more = bw.some(w => w.length >= 3) && !/\d/.test(q.replace(/\d+\S?$/, "")) ? run("bk", bw).filter(s => !st.includes(s)) : [];
+  if (num == null) return { items: (st.length ? st : more).slice(0, 8).map(s => ({ s })) };
+  for (const set of [st, more]) {
+    const items = []; for (const s of set) { for (const a of s.ad) if (a.n === num && (!ent || a.e === ent)) items.push({ a }); if (items.length >= 8) break; }
+    if (items.length) return { items: items.slice(0, 8) };
+  }
+  const s = st[0] || more[0]; if (!s) return { items: [] };
+  return { note: t().noNum(sname(s), num), items: [...s.ad].sort((a, b) => Math.abs(a.n - num) - Math.abs(b.n - num)).slice(0, 4).map(a => ({ a })) };
+}
+let items = [], act = -1;
+const q = $("q"), list = $("list");
+function closeList() { list.hidden = true; q.setAttribute("aria-expanded", "false"); q.removeAttribute("aria-activedescendant"); act = -1; }
+function mark(i) { act = i; list.querySelectorAll("[role=option]").forEach((l, j) => { l.setAttribute("aria-selected", j === i); if (j === i) l.scrollIntoView({ block: "nearest" }); }); if (i >= 0) q.setAttribute("aria-activedescendant", "o" + i); else q.removeAttribute("aria-activedescendant"); }
+function suggest() {
+  $("clear").hidden = !q.value; const r = find(q.value); items = r.items; act = -1;
+  if (norm(q.value).length < 2) return closeList();
+  const msg = r.note || (items.length ? "" : t().noRes);
+  list.innerHTML = (msg ? `<li class="note" role="presentation">${esc(msg)}</li>` : "") + items.map((it, i) => {
+    const sub = it.s ? t().nStreet(it.s.ad.length) : it.a.b >= 0 ? t()[B[it.a.b].lv] : t().noB;
+    return `<li role="option" id="o${i}" aria-selected="false"><span dir="auto">${esc(it.s ? sname(it.s) : addr(it.a))}</span><small>${sub}</small></li>`;
+  }).join("");
+  list.hidden = false; q.setAttribute("aria-expanded", "true"); $("live").textContent = msg || t().results(items.length);
+}
+const choose = it => it && (it.s ? showStreet(it.s) : showAddress(it.a));
+q.addEventListener("input", suggest);
+q.addEventListener("focus", () => { if (q.value && view.k === "intro") suggest(); });
+q.addEventListener("keydown", e => {
+  if (e.key === "Escape") return closeList();
+  if (e.key === "Enter") { e.preventDefault(); if (list.hidden) suggest(); if (!list.hidden) choose(items[Math.max(act, 0)]); return; }
+  if ((e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); if (list.hidden) suggest(); if (items.length) mark((act + (e.key === "ArrowDown" ? 1 : act < 0 ? 0 : -1) + items.length) % items.length); }
+});
+list.addEventListener("mousedown", e => e.preventDefault());
+list.addEventListener("click", e => { const l = e.target.closest("[role=option]"); if (l) choose(items[+l.id.slice(1)]); });
+q.addEventListener("blur", closeList);
+$("clear").addEventListener("click", () => { q.value = ""; $("clear").hidden = true; closeList(); showIntro(); q.focus(); });
+
+/* ---------- language, help, start ---------- */
+const dlg = $("dlg");
+$("how").addEventListener("click", () => { dlg.innerHTML = t().how + `<button class="btn" type="button" id="x">${t().close}</button>`; dlg.showModal(); dlg.scrollTop = 0; });
+dlg.addEventListener("click", e => { if (e.target === dlg || e.target.id === "x") dlg.close(); });
+function setLang(l) {
+  lang = l; try { localStorage.setItem("lang", l); } catch {}
+  const w = t(), h = document.documentElement; h.lang = l; h.dir = l === "he" ? "rtl" : "ltr"; document.title = w.title;
+  document.querySelectorAll("[data-t]").forEach(e => { e.textContent = w[e.dataset.t]; });
+  $("lang").textContent = w.other; $("lang").lang = l === "he" ? "en" : "he"; q.placeholder = w.ph; $("clear").setAttribute("aria-label", w.clear);
+  $("map").setAttribute("aria-label", w.map); $("map").setAttribute("role", "region");
+  zoomCtl._zoomInButton.title = w.zin; zoomCtl._zoomOutButton.title = w.zout; zoomCtl._zoomInButton.setAttribute("aria-label", w.zin); zoomCtl._zoomOutButton.setAttribute("aria-label", w.zout);
+  if (view.a && q.value) q.value = addr(view.a); else if (view.s) q.value = sname(view.s) + " ";
+  closeList(); render(); map.invalidateSize(); redraw();
+}
+$("lang").addEventListener("click", () => setLang(lang === "he" ? "en" : "he"));
+map.setView([32.078, 34.782], phone() ? 12.5 : 13);
+setLang(lang);
+function fromHash() { const id = +(location.hash.match(/b=(\d+)/) || [])[1], b = id && B.find(v => v.id === id); if (b) { showBuilding(b); return true; } }
+if (!fromHash() && phone()) goTo(32.078, 34.782, 12.5);
+addEventListener("hashchange", fromHash);
+document.fonts?.ready.then(redraw);
+</script>
+</body>
+</html>
