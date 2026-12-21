@@ -89,7 +89,8 @@ fix the model; new honest signal is needed (section 3).
 
 ## 4. Modelling
 
-- [ ] Yearly snapshots instead of every 3 years (~3x more positives; helps the weak 2018-20 window)
+- [x] Yearly snapshots instead of every 3 years (2026-12-14, `tlv/yearly.py`: about the same results, see README)
+- [x] Time-series model on the yearly rows: MiniRocket (2026-12-21, `tlv/rocket.py`: fewer projects found, see README)
 - [ ] Project coverage: model finds 11 projects at both 5% and 10% in 2024-26 (ranks a few big projects
       high, misses 13 entirely). Try plot/project-level scoring or count each project once in top-N
 - [ ] README: drop the stale "before the pillars fix" note (rerun on 2026-11-09 matches the table exactly)

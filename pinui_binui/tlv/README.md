@@ -45,6 +45,10 @@ Rerun on 2026-12-08 after the height check fix below (`python tlv/model.py eval`
   Average precision in the search rose from about 0.02 to 0.05, but on the untouched 2022 window it fell for all three models
   (HistGradientBoosting 0.0285 to 0.0262, XGBoost 0.0301 to 0.0270, LightGBM 0.0294 to 0.0266; projects @5% 7.0 to 5.0, 9.0 to 6.3,
   8.7 to 6.7). The defaults stay.
+- **Yearly instead of 3-year snapshots** (2026-12-14, `tlv/yearly.py`): one row per building per year 2010-2024, target =
+  renewal in *T+1*, train on every year whose outcome is known, test each year 2013-2024 (89 projects, 3 seeds).
+  Found in the top 5%: random 23, v1-style 25, HistGradientBoosting 28.3, XGBoost 31.7, LightGBM 29.7; mean AUC 0.52 /
+  0.65 / 0.68 / 0.65 / 0.64. About the same as the snapshots; no model clearly beats random on projects found (`data/tlv/yearly/ci.csv`).
 - **MiniRocket did not help** (2026-12-21, `tlv/rocket.py`, yearly setup, test years 2013-2024, 89 projects, 1 seed):
   each row gets the last 10 years of the 5 features that change by year as a time series. MiniRocket alone: AUC 0.51,
   16 projects in the top 5% (random 25). MiniRocket features + static features in LightGBM: AUC 0.68 (LightGBM 0.65)
@@ -121,6 +125,8 @@ python tlv/model.py forecast   # 2027-2029 forecast
 python tlv/export.py           # Excel + CSV; stops if they differ from the model's features
 python tlv/benchmark.py xgboost lightgbm   # from the exported CSV, + 95% ranges (ci.csv, about 5 minutes)
 python tlv/tune.py             # GridSearchCV on time windows, about 8 minutes
+python tlv/yearly.py           # yearly rows, backtest 2013-2024 -> data/tlv/yearly/
+python tlv/rocket.py --seeds 1 # MiniRocket on the yearly rows (needs aeon) -> data/tlv/yearly/rocket/
 python tlv/map_export.py       # tlv/map/tlv_map.html
 ```
 
