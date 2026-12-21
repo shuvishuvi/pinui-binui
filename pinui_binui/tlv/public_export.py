@@ -134,7 +134,8 @@ def main():
     shapes, rows = rings(b.geometry, 0.4), []
     for i, r in enumerate(b.itertuples()):
         f = fc.iloc[i]
-        if (r.event_year <= T) or r.undated_complex is True or r.undated_complex == 1:   # known fact, not a prediction
+        # known fact, not a prediction; oversized complexes (8003493, all of Arlozorov) are declared, just too broad to train on
+        if (r.event_year <= T) or r.undated_complex in (True, 1) or r.oversized_complex in (True, 1):
             st = [-1, num(r.event_year), int(r.event_kind != "plan")]
         elif pd.notna(f.pct):
             st = [min(999, int(f.pct * 1000)), f.up, f.down]
