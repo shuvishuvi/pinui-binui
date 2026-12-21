@@ -30,7 +30,8 @@ def within(pt, layer, cols):
 def main():
     allb = load("tlv_buildings")
     num = lambda c: pd.to_numeric(allb[c], errors="coerce")
-    allb["year"] = num("year").where(lambda s: s.between(1880, 2026))
+    # 1909 = Tel Aviv founded; earlier values are all exactly 1900 here, a placeholder (Jaffa's real old buildings included)
+    allb["year"] = num("year").where(lambda s: s.between(1909, 2026))
     allb["floors"] = num("ms_komot").where(lambda s: s > 0)
     allb["height"] = (num("max_height") - num("min_height")).where(lambda s: s.between(2, 300))
     allb["footprint_m2"] = allb.area
