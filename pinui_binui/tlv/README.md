@@ -61,6 +61,8 @@ Rerun on 2026-12-21 after the oversized-complex fix below (`python tlv/model.py 
   negative; another event over the same building would still count, none does). Only 8003493 is caught; the next largest is 81 dunam.
   2022 snapshot: 178 positives in 22 projects (was 319 in 23). LightGBM 2023-25: AUC 0.65 to 0.77, top-5% lift 2.0 to 3.4x,
   average precision 0.029 to 0.026, projects found 9.0 to 7.3 of 22.
+  Every model gains 0.10-0.12 AUC in 2023-25 and finds slightly fewer projects (random too); all models, before and after:
+  `data/tlv/benchmark/before_after_2026-12-21.csv`. **This is the version in use from 2026-12-21** (git tag `tlv-baseline-2026-12-21`).
 - **Height check** (2026-12-08): `height` is the 2019 survey from ground to the top, and `floors` leaves out the ground or
   pillar floor (median height = 3.6 m + 3.45 m per floor). The old check (2-6 m per floor) blanked 3,246 heights, mostly of
   normal 2-floor buildings, 118 of them buildings that entered renewal. Now a height is blanked only below 2.5 m per floor (legal
